@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OS Security Live Battle — تحدي أمن أنظمة التشغيل أونلاين 1 ضد 1</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/battle.css" />
+</head>
+<body>
+  <canvas id="confettiCanvas"></canvas>
+  <div id="toastStack" class="toast-stack"></div>
+
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-inner">
+      <div class="brand" id="btnLogoHome" title="الصفحة الرئيسية">
+        <div class="brand-icon">⚔️</div>
+        <div>
+          <div class="brand-title">تحدي أمن أنظمة التشغيل <span class="live-dot">LIVE</span></div>
+          <div class="brand-sub">OS Security Online 1v1 Battle • 121 Questions</div>
+        </div>
+      </div>
+
+      <div class="nav-right">
+        <span class="conn-pill" id="connStatus">⏳ جاري الاتصال...</span>
+        <button class="icon-btn" id="btnSound" title="تشغيل / كتم الصوت">🔊</button>
+        <button class="icon-btn" id="btnTheme" title="الوضع الليلي / النهاري">☀️</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main App Stage -->
+  <main class="container" id="appRoot">
+    <div class="loading-box">
+      <div class="spinner"></div>
+      <div style="font-size:17px;font-weight:800;">جاري تجهيز ساحة المنافسة الأونلاين...</div>
+      <div style="font-size:13px;color:var(--text-muted);">لحظة واحدة وهنكون متصلين بالسيرفر اللحظي ⚡</div>
+    </div>
+  </main>
+
+  <!-- Question Bank & Sound FX (classic globals) -->
+  <script src="data/questions_part1.js"></script>
+  <script src="data/questions_part2.js"></script>
+  <script src="js/sound.js"></script>
+  <!-- Realtime Battle Engine (ES Module) -->
+  <script type="module" src="js/battle.js"></script>
+</body>
+</html>
