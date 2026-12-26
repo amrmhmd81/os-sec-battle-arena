@@ -1,12 +1,14 @@
-// OS Security Live Battle — Real-Time 1v1 Synchronized Quiz Engine
+// OS Security Live Battle — Real-Time Multiplayer Free-For-All (2–12 Players) & 1v1 Quiz Engine
 import {
   db,
   ensureSignedIn,
   doc,
   collection,
   getDoc,
+  getDocs,
   setDoc,
   updateDoc,
+  deleteDoc,
   onSnapshot,
   serverTimestamp
 } from "./firebase-init.js";
@@ -16,18 +18,21 @@ const CHAPTERS = window.OS_SEC_CHAPTERS || [];
 const LEVELS = window.OS_SEC_LEVELS || [];
 const Q_BY_ID = new Map(QUESTIONS.map((q) => [q.id, q]));
 
-const AVATARS = ["🛡️", "⚡", "🦊", "🧠", "🔥", "👾", "👑", "🐉"];
+const MAX_PLAYERS = 12;
+const AVATARS = ["🛡️", "⚡", "🦊", "🧠", "🔥", "👾", "👑", "🐉", "🦅", "🦁", "🚀", "🎯"];
+const MEDALS = ["🥇", "🥈", "🥉"];
+
 const LOBBY_REACTIONS = [
   { emoji: "👋", label: "يلا بينا!" },
-  { emoji: "🔥", label: "جاهزلك!" },
-  { emoji: "😂", label: "هتخسر!" },
+  { emoji: "🔥", label: "جاهزلكم!" },
+  { emoji: "😂", label: "هتخسروا!" },
   { emoji: "🧠", label: "مذاكر 100%" }
 ];
 const REVEAL_REACTIONS = [
   { emoji: "🔥", label: "عاش!" },
   { emoji: "😱", label: "يا ساتر!" },
-  { emoji: "⚡", label: "أسرع منك!" },
-  { emoji: "😂", label: "لبست الفخ!" },
+  { emoji: "⚡", label: "أسرع منكم!" },
+  { emoji: "😂", label: "لبستوا الفخ!" },
   { emoji: "👏", label: "برافو!" }
 ];
 
@@ -74,12 +79,15 @@ const state = {
 
   roomId: null,
   room: null,
+  players: [], // array of player docs sorted by joinedAt
+  playersByUid: new Map(),
+  seenSelfInPlayers: false,
   answersMap: new Map(), // key: `${matchRound}_${qIndex}_${uid}` -> answer doc
   unsubRoom: null,
+  unsubPlayers: null,
   unsubAnswers: null,
 
   timerInterval: null,
-  lastTimerSec: null,
   submittingAnswer: false,
   advancingRound: false,
   showArOverride: false,
@@ -139,8 +147,13 @@ function isHost() {
   return Boolean(state.room && state.uid && state.room.hostUid === state.uid);
 }
 
-function isGuest() {
-  return Boolean(state.room && state.uid && state.room.guestUid === state.uid);
+function getHostPlayer() {
+  if (!state.room) return null;
+  return state.playersByUid.get(state.room.hostUid) || null;
+}
+
+function getMyPlayer() {
+  return state.playersByUid.get(state.uid) || null;
 }
 
 function getAnswer(matchRound, qIndex, uid) {
@@ -148,40 +161,60 @@ function getAnswer(matchRound, qIndex, uid) {
   return state.answersMap.get(`${matchRound}_${qIndex}_${uid}`) || null;
 }
 
-function computeTotals(matchRound) {
+function computeStandings(matchRound) {
   const r = state.room;
-  const res = {
-    host: { score: 0, correct: 0, totalTime: 0, count: 0, streak: 0, bestStreak: 0 },
-    guest: { score: 0, correct: 0, totalTime: 0, count: 0, streak: 0, bestStreak: 0 }
-  };
-  if (!r || !Array.isArray(r.questionPlan)) return res;
+  if (!r) return [];
+  const planLen = Array.isArray(r.questionPlan) ? r.questionPlan.length : 0;
+  const maxIdx = r.status === "playing" ? r.currentIndex : planLen;
 
-  const maxIdx = r.status === "playing" ? r.currentIndex : r.questionPlan.length;
-  for (let i = 0; i < maxIdx; i++) {
-    const ha = getAnswer(matchRound, i, r.hostUid);
-    const ga = getAnswer(matchRound, i, r.guestUid);
-    if (ha) {
-      res.host.score += ha.points;
-      res.host.count++;
-      if (ha.choice >= 0) res.host.totalTime += ha.timeTakenMs;
-      if (ha.isCorrect) {
-        res.host.correct++;
-        res.host.streak++;
-        if (res.host.streak > res.host.bestStreak) res.host.bestStreak = res.host.streak;
-      } else res.host.streak = 0;
+  const list = state.players.map((p) => {
+    const row = {
+      uid: p.uid,
+      name: p.name,
+      avatar: p.avatar,
+      isHost: Boolean(p.isHost),
+      score: 0,
+      correct: 0,
+      totalTime: 0,
+      count: 0,
+      streak: 0,
+      bestStreak: 0,
+      rank: 1
+    };
+    for (let i = 0; i < maxIdx; i++) {
+      const a = getAnswer(matchRound, i, p.uid);
+      if (!a) continue;
+      row.score += a.points;
+      row.count++;
+      if (a.choice >= 0) row.totalTime += a.timeTakenMs;
+      if (a.isCorrect) {
+        row.correct++;
+        row.streak++;
+        if (row.streak > row.bestStreak) row.bestStreak = row.streak;
+      } else {
+        row.streak = 0;
+      }
     }
-    if (ga) {
-      res.guest.score += ga.points;
-      res.guest.count++;
-      if (ga.choice >= 0) res.guest.totalTime += ga.timeTakenMs;
-      if (ga.isCorrect) {
-        res.guest.correct++;
-        res.guest.streak++;
-        if (res.guest.streak > res.guest.bestStreak) res.guest.bestStreak = res.guest.streak;
-      } else res.guest.streak = 0;
+    return row;
+  });
+
+  // Sort by score DESC, correct DESC, totalTime ASC, then host/name
+  list.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    if (b.correct !== a.correct) return b.correct - a.correct;
+    if (a.totalTime !== b.totalTime) return a.totalTime - b.totalTime;
+    return a.name.localeCompare(b.name);
+  });
+
+  // Assign standard competition rank (shared rank on exact score+correct tie)
+  for (let i = 0; i < list.length; i++) {
+    if (i > 0 && list[i].score === list[i - 1].score && list[i].correct === list[i - 1].correct) {
+      list[i].rank = list[i - 1].rank;
+    } else {
+      list[i].rank = i + 1;
     }
   }
-  return res;
+  return list;
 }
 
 function getCurrentStreakBefore(uid, matchRound, qIndex) {
@@ -228,18 +261,12 @@ async function createRoom() {
 
   try {
     let code = generateRoomCode();
-    // Ensure code doesn't collide
     const existing = await getDoc(doc(db, "rooms", code));
     if (existing.exists()) code = generateRoomCode();
 
     const roomData = {
       code,
       hostUid: state.uid,
-      guestUid: null,
-      hostName: name.slice(0, 24),
-      guestName: null,
-      hostAvatar: state.playerAvatar,
-      guestAvatar: null,
       status: "waiting",
       settings: {
         source: "all",
@@ -252,19 +279,29 @@ async function createRoom() {
       currentIndex: 0,
       matchRound: 0,
       roundStartedAt: null,
-      hostReadyNext: false,
-      guestReadyNext: false,
       lastReaction: null,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     };
 
+    // 1. Create room doc first so player rule's roomExists(code) passes
     await setDoc(doc(db, "rooms", code), roomData);
+
+    // 2. Register host as player in rooms/{code}/players/{uid}
+    await setDoc(doc(db, "rooms", code, "players", state.uid), {
+      uid: state.uid,
+      name: name.slice(0, 24),
+      avatar: state.playerAvatar,
+      isHost: true,
+      readyRoundKey: "",
+      joinedAt: serverTimestamp()
+    });
+
     await calibrateClock(code);
     subscribeToRoom(code);
     updateUrlRoom(code);
     window.SoundFX.click();
-    showToast(`✅ تم إنشاء الغرفة ${code}! ابعت الرابط لصاحبك`);
+    showToast(`✅ تم إنشاء الغرفة ${code}! ابعت الرابط لصاحبك أو الجروب`);
   } catch (err) {
     console.error(err);
     showToast("❌ حصل خطأ أثناء إنشاء الغرفة — تأكد من الإنترنت وحاول تاني");
@@ -292,17 +329,19 @@ async function joinRoom(rawCode) {
   if (btn) btn.disabled = true;
 
   try {
-    const ref = doc(db, "rooms", code);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
+    const roomSnap = await getDoc(doc(db, "rooms", code));
+    if (!roomSnap.exists()) {
       showToast("❌ مفيش غرفة بالكود ده! اتأكد من الكود من صاحبك");
       if (btn) btn.disabled = false;
       return;
     }
-    const r = snap.data();
+    const r = roomSnap.data();
 
-    // Rejoin if already participant
-    if (r.hostUid === state.uid || r.guestUid === state.uid) {
+    // Check current players roster
+    const playersSnap = await getDocs(collection(db, "rooms", code, "players"));
+    const alreadyIn = playersSnap.docs.some((d) => d.id === state.uid);
+
+    if (alreadyIn) {
       await calibrateClock(code);
       subscribeToRoom(code);
       updateUrlRoom(code);
@@ -314,23 +353,28 @@ async function joinRoom(rawCode) {
       if (btn) btn.disabled = false;
       return;
     }
-    if (r.guestUid) {
-      showToast("🚫 الغرفة ممتلئة بالفعل (فيها لاعبين)!");
+    if (playersSnap.size >= MAX_PLAYERS) {
+      showToast(`🚫 الغرفة ممتلئة بالفعل (وصلت الحد الأقصى ${MAX_PLAYERS} لاعب)!`);
       if (btn) btn.disabled = false;
       return;
     }
 
-    await updateDoc(ref, {
-      guestUid: state.uid,
-      guestName: name.slice(0, 24),
-      guestAvatar: state.playerAvatar,
-      updatedAt: serverTimestamp()
+    await setDoc(doc(db, "rooms", code, "players", state.uid), {
+      uid: state.uid,
+      name: name.slice(0, 24),
+      avatar: state.playerAvatar,
+      isHost: r.hostUid === state.uid,
+      readyRoundKey: "",
+      joinedAt: serverTimestamp()
     });
+
     await calibrateClock(code);
     subscribeToRoom(code);
     updateUrlRoom(code);
     window.SoundFX.correct(2);
-    showToast(`🚀 دخلت غرفة ${r.hostName} بنجاح!`);
+    const hostDoc = playersSnap.docs.find((d) => d.id === r.hostUid);
+    const hostLabel = hostDoc ? hostDoc.data().name : "الغرفة";
+    showToast(`🚀 دخلت غرفة ${hostLabel} بنجاح!`);
   } catch (err) {
     console.error(err);
     showToast("❌ تعذر الدخول للغرفة — حاول مرة تانية");
@@ -347,35 +391,52 @@ function updateUrlRoom(code) {
   } catch (_) {}
 }
 
-function leaveRoom() {
+function cleanupListeners() {
   stopTimer();
+  if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
+  if (state.unsubPlayers) { state.unsubPlayers(); state.unsubPlayers = null; }
+  if (state.unsubAnswers) { state.unsubAnswers(); state.unsubAnswers = null; }
+}
+
+function leaveRoom(skipDelete = false) {
+  cleanupListeners();
   const prevRoom = state.room;
   const prevId = state.roomId;
-  if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
-  if (state.unsubAnswers) { state.unsubAnswers(); state.unsubAnswers = null; }
 
-  // If guest leaves during waiting lobby, vacate slot cleanly
-  if (prevRoom && prevId && prevRoom.status === "waiting" && prevRoom.guestUid === state.uid) {
-    updateDoc(doc(db, "rooms", prevId), {
-      guestUid: null,
-      guestName: null,
-      guestAvatar: null,
-      updatedAt: serverTimestamp()
-    }).catch(() => {});
+  // Non-host removes their player doc so remaining players never wait on them
+  if (!skipDelete && prevRoom && prevId && prevRoom.hostUid !== state.uid) {
+    deleteDoc(doc(db, "rooms", prevId, "players", state.uid)).catch(() => {});
   }
 
   state.roomId = null;
   state.room = null;
+  state.players = [];
+  state.playersByUid.clear();
+  state.seenSelfInPlayers = false;
   state.answersMap.clear();
   state.urlRoomCode = "";
   updateUrlRoom(null);
   render();
 }
 
+async function kickPlayer(targetUid) {
+  if (!isHost() || !state.roomId || targetUid === state.uid) return;
+  const p = state.playersByUid.get(targetUid);
+  try {
+    await deleteDoc(doc(db, "rooms", state.roomId, "players", targetUid));
+    showToast(`🚫 تم إزالة ${p ? p.name : "اللاعب"} من الغرفة`);
+  } catch (e) {
+    console.error("Kick error:", e);
+    showToast("❌ تعذر إزالة اللاعب");
+  }
+}
+
 function subscribeToRoom(roomId) {
-  if (state.unsubRoom) state.unsubRoom();
-  if (state.unsubAnswers) state.unsubAnswers();
+  cleanupListeners();
   state.roomId = roomId;
+  state.players = [];
+  state.playersByUid.clear();
+  state.seenSelfInPlayers = false;
   state.answersMap.clear();
   state.lastReactionIdShown = null;
   state.lastRevealSoundKey = null;
@@ -384,25 +445,24 @@ function subscribeToRoom(roomId) {
   state.unsubRoom = onSnapshot(doc(db, "rooms", roomId), (snap) => {
     if (!snap.exists()) {
       showToast("الغرفة لم تعد موجودة");
-      leaveRoom();
+      leaveRoom(true);
       return;
     }
     const prevIdx = state.room ? state.room.currentIndex : -1;
     const prevStatus = state.room ? state.room.status : null;
     state.room = snap.data();
 
-    // Reset per-question UI overrides when advancing
     if (state.room.currentIndex !== prevIdx || state.room.status !== prevStatus) {
       state.showArOverride = false;
       state.submittingAnswer = false;
       state.advancingRound = false;
     }
 
-    // Show live emoji reaction toast
     const rx = state.room.lastReaction;
     if (rx && rx.id && rx.id !== state.lastReactionIdShown) {
       state.lastReactionIdShown = rx.id;
-      const senderName = rx.uid === state.room.hostUid ? state.room.hostName : (state.room.guestName || "صاحبك");
+      const sender = state.playersByUid.get(rx.uid);
+      const senderName = sender ? sender.name : "لاعب";
       showToast(`${rx.emoji} ${senderName}: ${rx.label}`);
     }
 
@@ -412,6 +472,35 @@ function subscribeToRoom(roomId) {
   }, (err) => {
     console.error("Room snapshot error:", err);
     showToast("⚠️ انقطع الاتصال بالغرفة مؤقتاً...");
+  });
+
+  state.unsubPlayers = onSnapshot(collection(db, "rooms", roomId, "players"), (qs) => {
+    const list = [];
+    qs.forEach((d) => list.push(d.data()));
+    list.sort((a, b) => {
+      if (a.isHost !== b.isHost) return a.isHost ? -1 : 1;
+      const ta = a.joinedAt ? a.joinedAt.toMillis() : Number.MAX_SAFE_INTEGER;
+      const tb = b.joinedAt ? b.joinedAt.toMillis() : Number.MAX_SAFE_INTEGER;
+      if (ta !== tb) return ta - tb;
+      return a.uid.localeCompare(b.uid);
+    });
+
+    state.players = list;
+    state.playersByUid = new Map(list.map((p) => [p.uid, p]));
+
+    const hasSelf = state.playersByUid.has(state.uid);
+    if (hasSelf) {
+      state.seenSelfInPlayers = true;
+    } else if (state.seenSelfInPlayers && !isHost()) {
+      showToast("🚫 تم إخراجك من الغرفة بواسطة المضيف");
+      leaveRoom(true);
+      return;
+    }
+
+    evaluateRoundTransitions();
+    render();
+  }, (err) => {
+    console.error("Players snapshot error:", err);
   });
 
   state.unsubAnswers = onSnapshot(collection(db, "rooms", roomId, "answers"), (qs) => {
@@ -442,7 +531,7 @@ async function updateSettings(patch) {
 }
 
 async function startGame() {
-  if (!isHost() || !state.room || !state.room.guestUid) return;
+  if (!isHost() || !state.room || state.players.length < 2) return;
   const s = state.room.settings;
   const pool = shuffle(getPoolForSource(s.source));
   const count = Math.min(s.questionCount, pool.length, 300);
@@ -459,8 +548,6 @@ async function startGame() {
       questionPlan: plan,
       currentIndex: 0,
       roundStartedAt: serverTimestamp(),
-      hostReadyNext: false,
-      guestReadyNext: false,
       updatedAt: serverTimestamp()
     });
     window.SoundFX.fanfare();
@@ -480,7 +567,7 @@ async function submitMyAnswer(displayChoiceIdx, timedOut = false) {
   state.submittingAnswer = true;
   const planItem = r.questionPlan[qIndex];
   const q = Q_BY_ID.get(planItem.id);
-  const order = planItem.order; // displayIdx -> originalIdx
+  const order = planItem.order;
   const originalChoice = displayChoiceIdx >= 0 ? order[displayChoiceIdx] : -1;
   const isCorrect = !timedOut && originalChoice === q.answer;
 
@@ -527,18 +614,15 @@ async function submitMyAnswer(displayChoiceIdx, timedOut = false) {
 
 function evaluateRoundTransitions() {
   const r = state.room;
-  if (!r) return;
+  if (!r || state.players.length === 0) return;
 
-  // 1. Both answered during 'playing' -> Host moves status to 'reveal'
+  // 1. ALL active players answered during 'playing' -> Host moves status to 'reveal'
   if (r.status === "playing") {
-    const ha = getAnswer(r.matchRound, r.currentIndex, r.hostUid);
-    const ga = getAnswer(r.matchRound, r.currentIndex, r.guestUid);
-    if (ha && ga && isHost() && !state.advancingRound) {
+    const allAnswered = state.players.every((p) => Boolean(getAnswer(r.matchRound, r.currentIndex, p.uid)));
+    if (allAnswered && isHost() && !state.advancingRound) {
       state.advancingRound = true;
       updateDoc(doc(db, "rooms", state.roomId), {
         status: "reveal",
-        hostReadyNext: false,
-        guestReadyNext: false,
         updatedAt: serverTimestamp()
       }).catch((e) => {
         console.error(e);
@@ -547,18 +631,18 @@ function evaluateRoundTransitions() {
     }
   }
 
-  // 2. Play sound ONCE when entering reveal
+  // 2. Play sound ONCE when entering reveal + auto-advance when ALL players click Ready
   if (r.status === "reveal") {
-    const key = `${r.matchRound}_${r.currentIndex}`;
-    if (state.lastRevealSoundKey !== key) {
-      state.lastRevealSoundKey = key;
+    const rKey = `${r.matchRound}_${r.currentIndex}`;
+    if (state.lastRevealSoundKey !== rKey) {
+      state.lastRevealSoundKey = rKey;
       const myAns = getAnswer(r.matchRound, r.currentIndex, state.uid);
       if (myAns && myAns.isCorrect) window.SoundFX.correct(3);
       else window.SoundFX.wrong();
     }
 
-    // Auto-advance as soon as BOTH players click Ready!
-    if (r.hostReadyNext && r.guestReadyNext && isHost() && !state.advancingRound) {
+    const allReady = state.players.every((p) => p.readyRoundKey === rKey);
+    if (allReady && isHost() && !state.advancingRound) {
       advanceToNextQuestion();
     }
   }
@@ -571,14 +655,30 @@ function evaluateRoundTransitions() {
   }
 }
 
+async function forceRevealNow() {
+  const r = state.room;
+  if (!isHost() || !r || r.status !== "playing" || state.advancingRound) return;
+  state.advancingRound = true;
+  try {
+    await updateDoc(doc(db, "rooms", state.roomId), {
+      status: "reveal",
+      updatedAt: serverTimestamp()
+    });
+  } catch (e) {
+    console.error(e);
+    state.advancingRound = false;
+  }
+}
+
 async function toggleMyReadyNext() {
   const r = state.room;
   if (!r || r.status !== "reveal") return;
-  const field = isHost() ? "hostReadyNext" : "guestReadyNext";
+  const rKey = `${r.matchRound}_${r.currentIndex}`;
+  const me = getMyPlayer();
+  if (me && me.readyRoundKey === rKey) return;
   try {
-    await updateDoc(doc(db, "rooms", state.roomId), {
-      [field]: true,
-      updatedAt: serverTimestamp()
+    await updateDoc(doc(db, "rooms", state.roomId, "players", state.uid), {
+      readyRoundKey: rKey
     });
     window.SoundFX.click();
   } catch (e) {
@@ -595,8 +695,6 @@ async function advanceToNextQuestion() {
     if (isLast) {
       await updateDoc(doc(db, "rooms", state.roomId), {
         status: "finished",
-        hostReadyNext: false,
-        guestReadyNext: false,
         updatedAt: serverTimestamp()
       });
     } else {
@@ -604,8 +702,6 @@ async function advanceToNextQuestion() {
         status: "playing",
         currentIndex: r.currentIndex + 1,
         roundStartedAt: serverTimestamp(),
-        hostReadyNext: false,
-        guestReadyNext: false,
         updatedAt: serverTimestamp()
       });
     }
@@ -625,8 +721,6 @@ async function triggerRematch() {
       currentIndex: 0,
       matchRound: r.matchRound + 1,
       roundStartedAt: null,
-      hostReadyNext: false,
-      guestReadyNext: false,
       updatedAt: serverTimestamp()
     });
     window.SoundFX.click();
@@ -666,7 +760,7 @@ function getSecondsLeft() {
   const r = state.room;
   if (!r || r.status !== "playing") return 0;
   const total = r.settings.timerSeconds;
-  if (total === 0) return null; // Infinity timer (no countdown)
+  if (total === 0) return null; // Infinity timer
   if (!r.roundStartedAt) return total;
   const elapsedSec = (nowServerMs() - r.roundStartedAt.toMillis()) / 1000;
   return Math.max(0, Math.ceil(total - elapsedSec));
@@ -677,7 +771,6 @@ function syncTimerLoop() {
   const r = state.room;
   if (!r || r.status !== "playing") return;
 
-  // Infinity timer mode: show ∞ and never auto-timeout
   if (r.settings.timerSeconds === 0) {
     const ring = document.getElementById("timerRing");
     const bar = document.getElementById("timerBarFill");
@@ -716,14 +809,12 @@ function syncTimerLoop() {
       if (!myAns && !state.submittingAnswer) {
         submitMyAnswer(-1, true);
       }
-      // Host fallback: if 2.5s passed after timer 0 and opponent disconnected/stalled, still force reveal!
+      // Host fallback: if 2.5s passed after timer 0 and someone disconnected, force reveal
       const startedMs = state.room.roundStartedAt ? state.room.roundStartedAt.toMillis() : nowServerMs();
       if (isHost() && nowServerMs() - startedMs > (total + 2.5) * 1000 && !state.advancingRound) {
         state.advancingRound = true;
         updateDoc(doc(db, "rooms", state.roomId), {
           status: "reveal",
-          hostReadyNext: false,
-          guestReadyNext: false,
           updatedAt: serverTimestamp()
         }).catch(() => { state.advancingRound = false; });
       }
@@ -751,10 +842,10 @@ function renderLanding() {
   const hasInvite = state.urlRoomCode.length === 6;
   return `
     <div class="hero-card">
-      <div class="pill" style="margin-bottom:10px;">⚔️ مسابقة أونلاين لحظية — نفس السؤال ونفس التايمر على الجهازين!</div>
-      <h1>تحدّى صاحبك في <span class="en">OS Security</span> لايف! 🔥</h1>
+      <div class="pill" style="margin-bottom:10px;">⚔️ مسابقة أونلاين لحظية — Free-For-All حتى ${MAX_PLAYERS} لاعب أو 1v1!</div>
+      <h1>تحدّى صحابك في <span class="en">OS Security</span> لايف! 🔥</h1>
       <p>
-        اعمل غرفة في ثانية، ابعتله الرابط على واتساب، وهتشوفوا نفس السؤال في نفس اللحظة بتايمر متزامن — والإجابة الصح مبتظهرش غير لما <strong>إنتوا الاتنين تجاوبوا</strong>، وفي الآخر نشوف مين ملك المادة! 🏆
+        اعمل غرفة في ثانية، ابعت الرابط لصاحبك أو على <strong>جروب واتساب كله</strong> (من 2 لحد ${MAX_PLAYERS} لاعب Free-For-All!) — نفس السؤال ونفس الترتيب في نفس اللحظة، والإجابة الصح مبتظهرش غير لما <strong>كلكم تجاوبوا</strong>، وفي الآخر منصة تتويج 🥇🥈🥉 نشوف مين ملك المادة! 🏆
       </p>
     </div>
 
@@ -762,7 +853,7 @@ function renderLanding() {
 
     <div class="card" style="margin-bottom:18px;">
       <div style="font-size:16px;font-weight:900;margin-bottom:10px;text-align:center;">👤 عرّف بنفسك الأول (اسمك ورمزك في المنافسة)</div>
-      <div style="max-width:440px;margin:0 auto;">
+      <div style="max-width:480px;margin:0 auto;">
         <input class="input" id="inpName" maxlength="24" placeholder="اكتب اسمك هنا (مثلاً: عمرو أو أحمد)..." value="${escapeHtml(state.playerName)}" style="text-align:center;" />
         <div class="avatar-picker">
           ${AVATARS.map((av) => `<button type="button" class="avatar-opt ${state.playerAvatar === av ? "selected" : ""}" data-av="${av}">${av}</button>`).join("")}
@@ -772,17 +863,17 @@ function renderLanding() {
 
     <div class="grid-2">
       <div class="card" style="border-top:4px solid var(--primary);display:flex;flex-direction:column;gap:12px;${hasInvite ? "opacity:0.8;" : ""}">
-        <div style="font-size:20px;font-weight:900;">🏆 إنشاء غرفة جديدة</div>
+        <div style="font-size:20px;font-weight:900;">🏆 إنشاء غرفة جديدة (1v1 أو Free-For-All)</div>
         <div style="font-size:14px;color:var(--text-muted);flex:1;">
-          إنت اللي هتختار الأسئلة (271 سؤال: المنهج كله / Trainer v7 / بنك الـ 50 / Part 1 أو 2 / مستوى أو فصل معين) ومدة التايمر، وهتاخد رابط مباشر تبعته لصاحبك على واتساب!
+          إنت اللي هتختار الأسئلة (271 سؤال: المنهج كله / Trainer v7 / بنك الـ 50 / Part 1 أو 2) والعدد لحد الكل والتايمر (أو مفتوح ♾️)، وهتاخد رابط واحد تبعته لصاحبك أو الجروب كله!
         </div>
         <button class="btn btn-primary btn-full" id="btnCreateRoom">✨ أنشئ غرفة وخد الرابط</button>
       </div>
 
       <div class="card" style="border-top:4px solid var(--emerald);display:flex;flex-direction:column;gap:12px;${hasInvite ? "border-color:#10b981;box-shadow:0 0 28px rgba(16,185,129,0.22);" : ""}">
-        <div style="font-size:20px;font-weight:900;">🚀 دخول غرفة صاحبك</div>
+        <div style="font-size:20px;font-weight:900;">🚀 دخول غرفة صحابك</div>
         <div style="font-size:14px;color:var(--text-muted);">
-          معاك كود الغرفة من صاحبك (6 حروف)؟ اكتبه هنا وادخل المنافسة فوراً:
+          معاك كود الغرفة (6 حروف)؟ اكتبه هنا وادخل ساحة المنافسة فوراً مع باقي اللاعبين:
         </div>
         <input class="input code-input" id="inpCode" maxlength="6" placeholder="K7M9P2" value="${escapeHtml(state.urlRoomCode)}" />
         <button class="btn btn-emerald btn-full" id="btnJoinRoom">⚔️ دخول المنافسة الآن</button>
@@ -795,14 +886,18 @@ function renderLobby() {
   const r = state.room;
   const s = r.settings;
   const host = isHost();
+  const players = state.players;
+  const hostPlayer = getHostPlayer();
   const availCount = getPoolForSource(s.source).length;
   const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${r.code}`;
-  const waText = encodeURIComponent(`⚔️ بتحداك في مادة OS Security لايف!\nادخل الغرفة بتاعتي دلوقتي وهنشوف مين هيقفل المادة 🔥\n🔑 الكود: ${r.code}\n👇 الرابط المباشر:\n${inviteUrl}`);
+  const waText = encodeURIComponent(`⚔️ تحدي OS Security Free-For-All لايف!\nادخلوا الغرفة دلوقتي (لحد ${MAX_PLAYERS} لاعب في نفس الوقت) ونشوف مين الأول 🔥🏆\n🔑 الكود: ${r.code}\n👇 الرابط المباشر:\n${inviteUrl}`);
+  const canStart = players.length >= 2;
+  const modeLabel = players.length <= 2 ? "1v1 أو Free-For-All" : `Free-For-All (${players.length} لاعبين)`;
 
   return `
     <div class="room-code-bar">
       <div>
-        <div style="font-size:12.5px;color:#94a3b8;font-weight:700;">كود الغرفة (ابعته لصاحبك أو انسخ الرابط المباشر):</div>
+        <div style="font-size:12.5px;color:#94a3b8;font-weight:700;">كود الغرفة (ابعت الرابط لصاحبك أو لجروب واتساب — يدخل لحد ${MAX_PLAYERS} لاعب!):</div>
         <div class="room-code-big">${r.code}</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -812,28 +907,33 @@ function renderLobby() {
       </div>
     </div>
 
-    <div class="vs-arena">
-      <div class="player-slot joined">
-        <div class="slot-avatar">${escapeHtml(r.hostAvatar)}</div>
-        <div style="font-size:18px;font-weight:900;">${escapeHtml(r.hostName)} ${host ? "(أنت)" : ""}</div>
-        <span class="pill" style="color:#34d399;border-color:#10b981;">👑 مضيف الغرفة • جاهز</span>
-      </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <h2 style="font-size:18px;font-weight:900;">👥 اللاعبين في الساحة (${players.length} / ${MAX_PLAYERS})</h2>
+      <span class="pill" style="color:#34d399;border-color:#10b981;">⚔️ الوضع: ${modeLabel}</span>
+    </div>
 
-      <div class="vs-circle">VS</div>
+    <div class="players-grid">
+      ${players.map((p) => {
+        const isMe = p.uid === state.uid;
+        return `
+          <div class="player-slot joined ${isMe ? "is-me" : ""}">
+            ${host && !p.isHost ? `<button class="kick-btn kick-player" data-uid="${escapeHtml(p.uid)}" title="إزالة اللاعب من الغرفة">✕</button>` : ""}
+            <div class="slot-avatar" style="border-color:${p.isHost ? "#fbbf24" : isMe ? "#38bdf8" : "#10b981"};">${escapeHtml(p.avatar)}</div>
+            <div style="font-size:16px;font-weight:900;">${escapeHtml(p.name)} ${isMe ? "(أنت)" : ""}</div>
+            <span class="pill" style="font-size:11.5px;color:${p.isHost ? "#fbbf24" : "#34d399"};border-color:${p.isHost ? "#fbbf24" : "#10b981"};">
+              ${p.isHost ? "👑 مضيف الغرفة" : "⚡ جاهز للتحدي"}
+            </span>
+          </div>
+        `;
+      }).join("")}
 
-      ${
-        r.guestUid
-          ? `<div class="player-slot joined">
-              <div class="slot-avatar" style="border-color:#f43f5e;">${escapeHtml(r.guestAvatar)}</div>
-              <div style="font-size:18px;font-weight:900;">${escapeHtml(r.guestName)} ${isGuest() ? "(أنت)" : ""}</div>
-              <span class="pill" style="color:#34d399;border-color:#10b981;">⚡ المنافس • متصل وجاهز!</span>
-            </div>`
-          : `<div class="player-slot waiting">
-              <div class="slot-avatar" style="border-color:var(--amber);"><div class="spinner" style="width:28px;height:28px;border-width:3px;"></div></div>
-              <div style="font-size:17px;font-weight:900;color:var(--amber);">في انتظار دخول صاحبك...</div>
-              <div style="font-size:12.5px;color:var(--text-muted);">انسخ الرابط أو ابعتهوله واتساب وهيدخل هنا في لحظة!</div>
-            </div>`
-      }
+      ${players.length < MAX_PLAYERS ? `
+        <div class="player-slot waiting">
+          <div class="slot-avatar" style="border-color:var(--amber);"><div class="spinner" style="width:26px;height:26px;border-width:3px;"></div></div>
+          <div style="font-size:15px;font-weight:900;color:var(--amber);">${players.length < 2 ? "في انتظار دخول صحابك..." : "مكان فاضي للاعب إضافي"}</div>
+          <div style="font-size:12px;color:var(--text-muted);">أي حد يفتح الرابط هينضم هنا فوراً!</div>
+        </div>
+      ` : ""}
     </div>
 
     <div class="card" style="margin-bottom:18px;">
@@ -890,10 +990,10 @@ function renderLobby() {
 
         ${
           host
-            ? `<button class="btn btn-emerald" id="btnStartMatch" ${r.guestUid ? "" : "disabled"} style="padding:13px 28px;font-size:16px;">
-                ${r.guestUid ? "⚔️ ابدأ المنافسة الآن!" : "⏳ في انتظار دخول صاحبك للبدء..."}
+            ? `<button class="btn btn-emerald" id="btnStartMatch" ${canStart ? "" : "disabled"} style="padding:13px 28px;font-size:16px;">
+                ${canStart ? `⚔️ ابدأ المنافسة الآن! (${players.length} لاعبين)` : "⏳ في انتظار دخول لاعب واحد على الأقل..."}
               </button>`
-            : `<span class="pill" style="font-size:13.5px;padding:8px 16px;color:var(--amber);border-color:var(--amber);">⏳ مستنيين ${escapeHtml(r.hostName)} يضغط ابدأ!</span>`
+            : `<span class="pill" style="font-size:13.5px;padding:8px 16px;color:var(--amber);border-color:var(--amber);">⏳ مستنيين ${escapeHtml(hostPlayer ? hostPlayer.name : "المضيف")} يضغط ابدأ!</span>`
         }
       </div>
 
@@ -917,49 +1017,62 @@ function renderMatch() {
   const displayCorrectIdx = order.indexOf(q.answer);
 
   const isReveal = r.status === "reveal";
-  const hostAns = getAnswer(r.matchRound, qIndex, r.hostUid);
-  const guestAns = getAnswer(r.matchRound, qIndex, r.guestUid);
-  const myAns = isHost() ? hostAns : guestAns;
-  const friendAns = isHost() ? guestAns : hostAns;
-  const friendName = isHost() ? (r.guestName || "صاحبك") : r.hostName;
+  const rKey = `${r.matchRound}_${qIndex}`;
+  const standings = computeStandings(r.matchRound);
+  const myAns = getAnswer(r.matchRound, qIndex, state.uid);
+  const answeredCount = state.players.filter((p) => Boolean(getAnswer(r.matchRound, qIndex, p.uid))).length;
+  const othersAnsweredCount = state.players.filter((p) => p.uid !== state.uid && Boolean(getAnswer(r.matchRound, qIndex, p.uid))).length;
+  const readyCount = state.players.filter((p) => p.readyRoundKey === rKey).length;
+  const me = getMyPlayer();
+  const iAmReady = Boolean(me && me.readyRoundKey === rKey);
+  const isLastQ = qIndex + 1 >= r.questionPlan.length;
 
-  const totals = computeTotals(r.matchRound);
   const showAr = isReveal || !r.settings.englishOnly || state.showArOverride;
   const keys = ["A", "B", "C", "D"];
   const isInfinity = r.settings.timerSeconds === 0;
   const leftSec = isReveal ? 0 : getSecondsLeft();
-  const readyCount = (r.hostReadyNext ? 1 : 0) + (r.guestReadyNext ? 1 : 0);
-  const iAmReady = isHost() ? r.hostReadyNext : r.guestReadyNext;
-  const isLastQ = qIndex + 1 >= r.questionPlan.length;
+  const host = isHost();
 
   return `
-    <!-- Live Dual-Player HUD -->
-    <div class="match-hud">
-      <div class="hud-player">
-        <div class="hud-avatar">${escapeHtml(r.hostAvatar)}</div>
-        <div>
-          <div style="font-weight:900;font-size:15px;">${escapeHtml(r.hostName)} ${isHost() ? "(أنت)" : ""}</div>
-          <div class="hud-score">${totals.host.score} ${r.settings.speedBonus ? "نقطة" : "✓"}</div>
-          <span class="hud-status ${hostAns ? "answered" : "thinking"}">
-            ${hostAns ? "✅ جاوب!" : "⏳ بيفكر..."}
+    <!-- Live Free-For-All HUD & Sorted Leaderboard -->
+    <div class="ffa-hud">
+      <div class="ffa-hud-top">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div class="timer-ring" id="timerRing" style="margin:0;width:58px;height:58px;font-size:21px;">${isReveal ? "✓" : isInfinity ? "∞" : leftSec}</div>
+          <div>
+            <div style="font-size:15px;font-weight:900;color:var(--cyan);">سؤال ${qIndex + 1} / ${r.questionPlan.length}${isInfinity && !isReveal ? " • وقت مفتوح" : ""}</div>
+            <div style="font-size:12.5px;color:var(--text-muted);font-weight:700;">👥 ${state.players.length} لاعبين في الساحة</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="pill" style="color:${answeredCount === state.players.length ? "#34d399" : "var(--amber)"};border-color:${answeredCount === state.players.length ? "#10b981" : "var(--amber)"};">
+            ✅ جاوبوا: ${answeredCount} / ${state.players.length}
           </span>
+          <button class="icon-btn" id="btnLeaveRoom" title="مغادرة الغرفة">← خروج</button>
         </div>
       </div>
 
-      <div class="timer-center">
-        <div class="timer-ring" id="timerRing">${isReveal ? "✓" : isInfinity ? "∞" : leftSec}</div>
-        <div style="font-size:12.5px;font-weight:900;color:var(--cyan);">سؤال ${qIndex + 1} / ${r.questionPlan.length}${isInfinity && !isReveal ? " • وقت مفتوح" : ""}</div>
-      </div>
-
-      <div class="hud-player right">
-        <div class="hud-avatar" style="border-color:#f43f5e;">${escapeHtml(r.guestAvatar)}</div>
-        <div>
-          <div style="font-weight:900;font-size:15px;">${escapeHtml(r.guestName)} ${isGuest() ? "(أنت)" : ""}</div>
-          <div class="hud-score">${totals.guest.score} ${r.settings.speedBonus ? "نقطة" : "✓"}</div>
-          <span class="hud-status ${guestAns ? "answered" : "thinking"}">
-            ${guestAns ? "✅ جاوب!" : "⏳ بيفكر..."}
-          </span>
-        </div>
+      <div class="ffa-board">
+        ${standings.map((row) => {
+          const ans = getAnswer(r.matchRound, qIndex, row.uid);
+          const isMe = row.uid === state.uid;
+          const medal = row.rank <= 3 && row.score > 0 ? MEDALS[row.rank - 1] : `#${row.rank}`;
+          const rankCls = row.rank <= 3 && row.score > 0 ? `rank-${row.rank}` : "";
+          return `
+            <div class="ffa-chip ${isMe ? "is-me" : ""} ${rankCls}">
+              <span class="ffa-rank">${medal}</span>
+              <span class="ffa-avatar">${escapeHtml(row.avatar)}</span>
+              <div class="ffa-info">
+                <div class="ffa-name">${escapeHtml(row.name)} ${isMe ? "(أنت)" : ""}</div>
+                <div class="ffa-meta">
+                  <span class="ffa-score">${row.score} ${r.settings.speedBonus ? "ن" : "✓"}</span>
+                  <span class="ffa-dot ${ans ? "done" : "wait"}">${ans ? "✅ جاوب" : "⏳"}</span>
+                </div>
+              </div>
+              ${host && !row.isHost ? `<button class="kick-btn kick-player" style="position:static;width:22px;height:22px;font-size:10px;flex-shrink:0;" data-uid="${escapeHtml(row.uid)}" title="إزالة لاعب غير متصل">✕</button>` : ""}
+            </div>
+          `;
+        }).join("")}
       </div>
     </div>
 
@@ -967,7 +1080,13 @@ function renderMatch() {
       <div class="prog-fill" id="timerBarFill" style="width:${isReveal ? 0 : isInfinity ? 100 : Math.round((leftSec / r.settings.timerSeconds) * 100)}%;background:${isInfinity ? "linear-gradient(90deg,#10b981,#38bdf8)" : "linear-gradient(90deg,#6366f1,#38bdf8)"};"></div>
     </div>
 
-    ${!isReveal && !myAns && friendAns ? `<div class="friend-hurry">${isInfinity ? `⚡ ${escapeHtml(friendName)} جاوب بالفعل! خُد وقتك واختار إجابتك عشان نكشف الصح سوا!` : `⚡ ${escapeHtml(friendName)} جاوب بالفعل! أسرع اختار إجابتك قبل ما التايمر يخلص!`}</div>` : ""}
+    ${!isReveal && !myAns && othersAnsweredCount > 0 ? `
+      <div class="friend-hurry">
+        ${isInfinity
+          ? `⚡ ${othersAnsweredCount} من صحابك جاوبوا بالفعل! خُد وقتك واختار إجابتك عشان نكشف الصح سوا!`
+          : `⚡ ${othersAnsweredCount} من صحابك جاوبوا بالفعل! أسرع اختار إجابتك قبل ما التايمر يخلص!`}
+      </div>
+    ` : ""}
 
     <div class="question-card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -989,11 +1108,17 @@ function renderMatch() {
           if (!isReveal) {
             if (myAns && myAns.choice === idx) cls += " locked-pick";
           } else {
+            const pickers = state.players.filter((p) => {
+              const a = getAnswer(r.matchRound, qIndex, p.uid);
+              return a && a.choice === idx;
+            });
             if (idx === displayCorrectIdx) cls += " reveal-correct";
-            else if ((hostAns && hostAns.choice === idx) || (guestAns && guestAns.choice === idx)) cls += " reveal-wrong";
+            else if (pickers.length > 0) cls += " reveal-wrong";
 
-            if (hostAns && hostAns.choice === idx) badges.push(`<span class="pick-badge">${escapeHtml(r.hostAvatar)} ${escapeHtml(r.hostName)}</span>`);
-            if (guestAns && guestAns.choice === idx) badges.push(`<span class="pick-badge" style="border-color:#f43f5e;">${escapeHtml(r.guestAvatar)} ${escapeHtml(r.guestName)}</span>`);
+            for (const p of pickers) {
+              const borderCol = p.uid === state.uid ? "#38bdf8" : p.isHost ? "#fbbf24" : "#f43f5e";
+              badges.push(`<span class="pick-badge" style="border-color:${borderCol};">${escapeHtml(p.avatar)} ${escapeHtml(p.name)}</span>`);
+            }
           }
           const disabled = isReveal || Boolean(myAns);
           return `
@@ -1008,45 +1133,58 @@ function renderMatch() {
 
       ${
         !isReveal && myAns
-          ? `<div class="waiting-lock-banner">
+          ? `<div class="waiting-lock-banner" style="flex-wrap:wrap;">
               <div class="spinner" style="width:22px;height:22px;border-width:3px;"></div>
-              <span>🔒 تم قفل إجابتك (${(myAns.timeTakenMs / 1000).toFixed(1)} ثانية)! مستنيين ${escapeHtml(friendName)} يجاوب عشان نكشف الإجابة الصح سوا...</span>
+              <span>🔒 تم قفل إجابتك (${(myAns.timeTakenMs / 1000).toFixed(1)} ثانية)! مستنيين باقي اللاعبين (${answeredCount} / ${state.players.length} جاوبوا)...</span>
+              ${host ? `<button class="btn btn-outline btn-sm" id="btnForceReveal" style="margin-right:auto;">🔓 كشف الإجابة الآن</button>` : ""}
             </div>`
           : ""
       }
 
-      ${isReveal ? renderRevealPanel(r, q, hostAns, guestAns, readyCount, iAmReady, isLastQ) : ""}
+      ${isReveal ? renderRevealPanel(r, q, qIndex, readyCount, iAmReady, isLastQ) : ""}
     </div>
   `;
 }
 
-function renderRevealPanel(r, q, hostAns, guestAns, readyCount, iAmReady, isLastQ) {
-  const hostFaster = hostAns && guestAns && hostAns.isCorrect && guestAns.isCorrect && hostAns.timeTakenMs < guestAns.timeTakenMs;
-  const guestFaster = hostAns && guestAns && hostAns.isCorrect && guestAns.isCorrect && guestAns.timeTakenMs < hostAns.timeTakenMs;
+function renderRevealPanel(r, q, qIndex, readyCount, iAmReady, isLastQ) {
+  // Build sorted round results: correct fastest first, then wrong/timeout
+  const rows = state.players.map((p) => ({
+    p,
+    ans: getAnswer(r.matchRound, qIndex, p.uid)
+  }));
 
-  const fmtPlayer = (name, avatar, ans, faster) => {
-    const ok = ans && ans.isCorrect;
-    const statusText = !ans || ans.choice === -1
-      ? "⏱️ انتهى الوقت (+0)"
-      : ok
-        ? `✅ إجابة صح! +${ans.points} ${r.settings.speedBonus ? "نقطة" : ""} (${(ans.timeTakenMs / 1000).toFixed(1)}ث)`
-        : `❌ إجابة غلط (+0) — ${(ans.timeTakenMs / 1000).toFixed(1)}ث`;
-    return `
-      <div class="reveal-pbox ${ok ? "ok" : "bad"}">
-        <div style="display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:14.5px;margin-bottom:3px;">
-          <span>${escapeHtml(avatar)} ${escapeHtml(name)}</span>
-          ${faster && r.settings.speedBonus ? `<span class="pill" style="background:rgba(245,158,11,0.2);color:var(--amber);border-color:var(--amber);">⚡ الأسرع!</span>` : ""}
-        </div>
-        <div style="font-size:13.5px;font-weight:800;color:${ok ? "var(--emerald)" : "var(--rose)"};">${statusText}</div>
-      </div>
-    `;
-  };
+  rows.sort((a, b) => {
+    const aOk = Boolean(a.ans && a.ans.isCorrect);
+    const bOk = Boolean(b.ans && b.ans.isCorrect);
+    if (aOk !== bOk) return aOk ? -1 : 1;
+    const at = a.ans ? a.ans.timeTakenMs : 99999999;
+    const bt = b.ans ? b.ans.timeTakenMs : 99999999;
+    return at - bt;
+  });
+
+  const fastestCorrectUid = rows.find((x) => x.ans && x.ans.isCorrect)?.p.uid || null;
 
   return `
     <div class="reveal-panel">
-      <div class="reveal-compare">
-        ${fmtPlayer(r.hostName, r.hostAvatar, hostAns, hostFaster)}
-        ${fmtPlayer(r.guestName, r.guestAvatar, guestAns, guestFaster)}
+      <div class="reveal-grid">
+        ${rows.map(({ p, ans }) => {
+          const ok = Boolean(ans && ans.isCorrect);
+          const isFastest = ok && p.uid === fastestCorrectUid && rows.filter((x) => x.ans && x.ans.isCorrect).length >= 2;
+          const statusText = !ans || ans.choice === -1
+            ? "⏱️ لم يُجب (+0)"
+            : ok
+              ? `✅ صح! +${ans.points} ${r.settings.speedBonus ? "نقطة" : ""} (${(ans.timeTakenMs / 1000).toFixed(1)}ث)`
+              : `❌ غلط (+0) — ${(ans.timeTakenMs / 1000).toFixed(1)}ث`;
+          return `
+            <div class="reveal-pbox ${ok ? "ok" : "bad"}">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:14px;margin-bottom:3px;gap:6px;">
+                <span>${escapeHtml(p.avatar)} ${escapeHtml(p.name)} ${p.uid === state.uid ? "(أنت)" : ""}</span>
+                ${isFastest && r.settings.speedBonus ? `<span class="pill" style="background:rgba(245,158,11,0.2);color:var(--amber);border-color:var(--amber);font-size:11px;">⚡ الأسرع!</span>` : ""}
+              </div>
+              <div style="font-size:13px;font-weight:800;color:${ok ? "var(--emerald)" : "var(--rose)"};">${statusText}</div>
+            </div>
+          `;
+        }).join("")}
       </div>
 
       <div class="explain-box">
@@ -1063,7 +1201,11 @@ function renderRevealPanel(r, q, hostAns, guestAns, readyCount, iAmReady, isLast
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn ${iAmReady ? "btn-outline" : "btn-emerald"}" id="btnReadyNext" ${iAmReady ? "disabled" : ""}>
-            ${iAmReady ? `✅ جاهز (${readyCount}/2) — مستنيين صاحبك...` : isLastQ ? `🏁 جاهز للنتيجة النهائية (${readyCount}/2)` : `✅ جاهز للسؤال الجاي (${readyCount}/2)`}
+            ${iAmReady
+              ? `✅ جاهز (${readyCount}/${state.players.length}) — مستنيين الباقي...`
+              : isLastQ
+                ? `🏁 جاهز للنتيجة النهائية (${readyCount}/${state.players.length})`
+                : `✅ جاهز للسؤال الجاي (${readyCount}/${state.players.length})`}
           </button>
           ${isHost() ? `<button class="btn btn-primary btn-sm" id="btnForceNext" title="انتقال فوري للسؤال التالي">${isLastQ ? "عرض النتيجة الآن ←" : "التالي فوراً ←"}</button>` : ""}
         </div>
@@ -1074,69 +1216,86 @@ function renderRevealPanel(r, q, hostAns, guestAns, readyCount, iAmReady, isLast
 
 function renderFinished() {
   const r = state.room;
-  const t = computeTotals(r.matchRound);
+  const standings = computeStandings(r.matchRound);
   const totalQ = r.questionPlan.length || 1;
-  const hostAvg = t.host.count ? (t.host.totalTime / t.host.count / 1000).toFixed(1) : "—";
-  const guestAvg = t.guest.count ? (t.guest.totalTime / t.guest.count / 1000).toFixed(1) : "—";
+  const hostPlayer = getHostPlayer();
 
+  const winners = standings.filter((x) => x.rank === 1);
   let headline = "";
-  let hostWins = false;
-  let guestWins = false;
-  if (t.host.score > t.guest.score) {
-    hostWins = true;
-    headline = `🏆 ${escapeHtml(r.hostAvatar)} ${escapeHtml(r.hostName)} كسب المنافسة!!`;
-  } else if (t.guest.score > t.host.score) {
-    guestWins = true;
-    headline = `🏆 ${escapeHtml(r.guestAvatar)} ${escapeHtml(r.guestName)} كسب المنافسة!!`;
+  if (winners.length === 1) {
+    headline = `🏆 ${escapeHtml(winners[0].avatar)} ${escapeHtml(winners[0].name)} بطل المنافسة!!`;
+  } else if (winners.length > 1) {
+    headline = `🤝 تعادل أسطوري على المركز الأول بين ${winners.map((w) => escapeHtml(w.name)).join(" و ")}!!`;
   } else {
-    headline = `🤝 تعادل أسطوري بين ${escapeHtml(r.hostName)} و ${escapeHtml(r.guestName)}!!`;
+    headline = "🏁 انتهت المنافسة!";
   }
+
+  const top3 = standings.slice(0, 3);
+  const rest = standings.slice(3);
 
   return `
     <div class="winner-banner">
       <div style="font-size:48px;line-height:1;margin-bottom:8px;">🏆</div>
       <h1 style="font-size:28px;font-weight:900;margin-bottom:6px;">${headline}</h1>
       <p style="color:#cbd5e1;font-size:15px;margin-bottom:18px;">
-        خلصتوا ${totalQ} سؤال من منهج أمن أنظمة التشغيل سوا! شوفوا المقارنة التفصيلية والأسئلة اللي اتغلبتوا فيها تحت 👇
+        خلصتوا ${totalQ} سؤال بمشاركة ${standings.length} لاعبين! شوفوا منصة التتويج والترتيب الكامل ومقارنة الأسئلة تحت 👇
       </p>
       <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
         ${
           isHost()
-            ? `<button class="btn btn-amber" id="btnRematch" style="font-size:16px;padding:13px 28px;">🔥 جولة تانية في نفس الغرفة (Rematch)</button>`
-            : `<span class="pill" style="padding:10px 18px;font-size:13.5px;color:#fbbf24;border-color:#fbbf24;">⏳ لو ${escapeHtml(r.hostName)} ضغط Rematch هتدخلوا الجولة الجديدة سوا تلقائياً!</span>`
+            ? `<button class="btn btn-amber" id="btnRematch" style="font-size:16px;padding:13px 28px;">🔥 جولة تانية مع نفس الشلة (Rematch)</button>`
+            : `<span class="pill" style="padding:10px 18px;font-size:13.5px;color:#fbbf24;border-color:#fbbf24;">⏳ لو ${escapeHtml(hostPlayer ? hostPlayer.name : "المضيف")} ضغط Rematch هتدخلوا الجولة الجديدة سوا تلقائياً!</span>`
         }
         <button class="btn btn-outline" id="btnLeaveRoom">🏠 خروج للرئيسية</button>
       </div>
     </div>
 
-    <div class="podium-grid">
-      <div class="podium-card ${hostWins ? "champ" : ""}">
-        <div style="font-size:38px;">${escapeHtml(r.hostAvatar)} ${hostWins ? "👑" : ""}</div>
-        <div style="font-size:20px;font-weight:900;margin:4px 0;">${escapeHtml(r.hostName)} ${isHost() ? "(أنت)" : ""}</div>
-        <div style="font-family:'JetBrains Mono',monospace;font-size:34px;font-weight:900;color:var(--amber);">${t.host.score}</div>
-        <div style="font-size:13.5px;color:var(--text-muted);margin-top:6px;">
-          ✅ صح: <strong>${t.host.correct}/${totalQ}</strong> (${Math.round((t.host.correct / totalQ) * 100)}%)<br/>
-          ⚡ متوسط السرعة: <strong>${hostAvg} ثانية</strong> • 🔥 أطول ستريك: <strong>${t.host.bestStreak}</strong>
-        </div>
-      </div>
-
-      <div class="podium-card ${guestWins ? "champ" : ""}">
-        <div style="font-size:38px;">${escapeHtml(r.guestAvatar)} ${guestWins ? "👑" : ""}</div>
-        <div style="font-size:20px;font-weight:900;margin:4px 0;">${escapeHtml(r.guestName)} ${isGuest() ? "(أنت)" : ""}</div>
-        <div style="font-family:'JetBrains Mono',monospace;font-size:34px;font-weight:900;color:var(--amber);">${t.guest.score}</div>
-        <div style="font-size:13.5px;color:var(--text-muted);margin-top:6px;">
-          ✅ صح: <strong>${t.guest.correct}/${totalQ}</strong> (${Math.round((t.guest.correct / totalQ) * 100)}%)<br/>
-          ⚡ متوسط السرعة: <strong>${guestAvg} ثانية</strong> • 🔥 أطول ستريك: <strong>${t.guest.bestStreak}</strong>
-        </div>
-      </div>
+    <!-- Top 3 Podium -->
+    <div class="podium-stage">
+      ${top3.map((row) => {
+        const avgSec = row.count ? (row.totalTime / row.count / 1000).toFixed(1) : "—";
+        const cls = row.rank === 1 ? "champ" : row.rank === 2 ? "silver" : "bronze";
+        const medal = MEDALS[Math.min(row.rank - 1, 2)];
+        return `
+          <div class="podium-card ${cls}">
+            <div style="font-size:38px;">${medal} ${escapeHtml(row.avatar)}</div>
+            <div style="font-size:19px;font-weight:900;margin:4px 0;">${escapeHtml(row.name)} ${row.uid === state.uid ? "(أنت)" : ""}</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:32px;font-weight:900;color:var(--amber);">${row.score}</div>
+            <div style="font-size:13px;color:var(--text-muted);margin-top:6px;">
+              ✅ صح: <strong>${row.correct}/${totalQ}</strong> (${Math.round((row.correct / totalQ) * 100)}%)<br/>
+              ⚡ متوسط السرعة: <strong>${avgSec}ث</strong> • 🔥 ستريك: <strong>${row.bestStreak}</strong>
+            </div>
+          </div>
+        `;
+      }).join("")}
     </div>
 
-    <h2 style="font-size:19px;font-weight:900;margin-bottom:12px;">📋 مقارنة سؤال بسؤال (مين جاب إيه؟)</h2>
+    ${rest.length ? `
+      <h3 style="font-size:16px;font-weight:900;margin-bottom:10px;">📊 باقي الترتيب</h3>
+      <div class="standings-list">
+        ${rest.map((row) => {
+          const avgSec = row.count ? (row.totalTime / row.count / 1000).toFixed(1) : "—";
+          return `
+            <div class="standing-row ${row.uid === state.uid ? "is-me" : ""}">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span class="pill" style="font-family:'JetBrains Mono',monospace;">#${row.rank}</span>
+                <span style="font-size:22px;">${escapeHtml(row.avatar)}</span>
+                <strong style="font-size:15px;">${escapeHtml(row.name)} ${row.uid === state.uid ? "(أنت)" : ""}</strong>
+              </div>
+              <div style="display:flex;align-items:center;gap:14px;font-size:13.5px;flex-wrap:wrap;">
+                <span>✅ ${row.correct}/${totalQ} (${Math.round((row.correct / totalQ) * 100)}%)</span>
+                <span>⚡ ${avgSec}ث</span>
+                <strong style="font-family:'JetBrains Mono',monospace;font-size:17px;color:var(--amber);">${row.score}</strong>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    ` : ""}
+
+    <h2 style="font-size:19px;font-weight:900;margin-bottom:12px;">📋 مراجعة سؤال بسؤال (كل اللاعبين)</h2>
     ${r.questionPlan.map((item, idx) => {
       const q = Q_BY_ID.get(item.id);
-      const ha = getAnswer(r.matchRound, idx, r.hostUid);
-      const ga = getAnswer(r.matchRound, idx, r.guestUid);
-      const fmtPick = (ans) => !ans || ans.choice === -1 ? "⏱️ انتهى الوقت" : `${ans.isCorrect ? "✅" : "❌"} ${escapeHtml(q.options[item.order[ans.choice]])}`;
       return `
         <div class="log-item">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
@@ -1144,10 +1303,16 @@ function renderFinished() {
             <span class="pill">📘 شريحة ${q.guideSlide}</span>
           </div>
           <div dir="ltr" style="text-align:left;font-weight:800;font-size:14.5px;margin-bottom:6px;">${escapeHtml(q.qEn)}</div>
-          <div style="font-size:13.5px;color:var(--emerald);font-weight:800;margin-bottom:6px;">الإجابة الصح: ${escapeHtml(q.options[q.answer])}</div>
-          <div class="reveal-compare" style="margin-bottom:6px;">
-            <div style="font-size:12.5px;color:${ha && ha.isCorrect ? "var(--emerald)" : "var(--rose)"};"><strong>${escapeHtml(r.hostName)}:</strong> ${fmtPick(ha)}</div>
-            <div style="font-size:12.5px;color:${ga && ga.isCorrect ? "var(--emerald)" : "var(--rose)"};"><strong>${escapeHtml(r.guestName)}:</strong> ${fmtPick(ga)}</div>
+          <div style="font-size:13.5px;color:var(--emerald);font-weight:800;margin-bottom:8px;">الإجابة الصح: ${escapeHtml(q.options[q.answer])}</div>
+          <div class="log-picks">
+            ${standings.map((row) => {
+              const a = getAnswer(r.matchRound, idx, row.uid);
+              const ok = Boolean(a && a.isCorrect);
+              const label = !a || a.choice === -1
+                ? "⏱️ لم يُجب"
+                : `${ok ? "✅" : "❌"} (${(a.timeTakenMs / 1000).toFixed(1)}ث)`;
+              return `<span class="log-pick-chip ${ok ? "ok" : "bad"}">${escapeHtml(row.avatar)} ${escapeHtml(row.name)}: ${label}</span>`;
+            }).join("")}
           </div>
           <div style="font-size:12.5px;color:var(--text-muted);">${escapeHtml(q.explanationAr)}</div>
         </div>
@@ -1185,12 +1350,12 @@ function bindEvents() {
     const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${state.room.code}`;
     try {
       await navigator.clipboard.writeText(inviteUrl);
-      showToast("📋 تم نسخ رابط الدعوة! ابعته لصاحبك دلوقتي");
+      showToast("📋 تم نسخ رابط الدعوة! ابعته لصاحبك أو الجروب دلوقتي");
     } catch (_) {
-      prompt("انسخ رابط الدعوة ده وابعته لصاحبك:", inviteUrl);
+      prompt("انسخ رابط الدعوة ده وابعته لصحابك:", inviteUrl);
     }
   });
-  on("btnLeaveRoom", "click", leaveRoom);
+  on("btnLeaveRoom", "click", () => leaveRoom(false));
   on("setSource", "change", (e) => updateSettings({ source: e.target.value }));
   on("setCount", "change", (e) => updateSettings({ questionCount: Number(e.target.value) }));
   on("setTimer", "change", (e) => updateSettings({ timerSeconds: Number(e.target.value) }));
@@ -1198,11 +1363,19 @@ function bindEvents() {
   on("setEng", "change", (e) => updateSettings({ englishOnly: e.target.checked }));
   on("btnStartMatch", "click", startGame);
 
+  document.querySelectorAll(".kick-player").forEach((b) => {
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      kickPlayer(b.dataset.uid);
+    });
+  });
+
   // Match
   on("btnToggleAr", "click", () => { state.showArOverride = !state.showArOverride; render(); });
   document.querySelectorAll(".option-btn").forEach((b) => {
     b.addEventListener("click", () => submitMyAnswer(Number(b.dataset.opt), false));
   });
+  on("btnForceReveal", "click", forceRevealNow);
   on("btnReadyNext", "click", toggleMyReadyNext);
   on("btnForceNext", "click", advanceToNextQuestion);
   on("btnRematch", "click", triggerRematch);
@@ -1230,7 +1403,7 @@ on("btnSound", "click", () => {
   updateChrome();
 });
 on("btnLogoHome", "click", () => {
-  if (state.room && confirm("عايز تخرج من الغرفة الحالية وترجع للرئيسية؟")) leaveRoom();
+  if (state.room && confirm("عايز تخرج من الغرفة الحالية وترجع للرئيسية؟")) leaveRoom(false);
 });
 
 document.addEventListener("keydown", (e) => {
@@ -1255,9 +1428,9 @@ async function boot() {
     setConnStatus(false, "🔴 تعذر الاتصال");
     document.getElementById("appRoot").innerHTML = `
       <div class="card" style="max-width:560px;margin:40px auto;text-align:center;">
-        <div style="font-size:40px;margin-bottom:8px;">⚠️</div>
-        <h2>تعذر الاتصال بخدمة اللعب الأونلاين</h2>
-        <p style="color:var(--text-muted);margin:10px 0 18px;">تأكد من اتصالك بالإنترنت ثم أعد تحميل الصفحة.</p>
+        <div style="font-size:44px;margin-bottom:8px;">⚠️</div>
+        <h2 style="margin-bottom:8px;">تعذر الاتصال بالسيرفر الأونلاين</h2>
+        <p style="color:var(--text-muted);font-size:14px;margin-bottom:16px;">تأكد إن جهازك متصل بالإنترنت ثم أعد تحميل الصفحة.</p>
         <button class="btn btn-primary" onclick="location.reload()">↻ إعادة المحاولة</button>
       </div>
     `;

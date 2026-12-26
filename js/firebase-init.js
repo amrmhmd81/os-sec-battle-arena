@@ -6,8 +6,10 @@ import {
   doc,
   collection,
   getDoc,
+  getDocs,
   setDoc,
   updateDoc,
+  deleteDoc,
   onSnapshot,
   serverTimestamp,
   connectFirestoreEmulator
@@ -51,4 +53,4 @@ export function ensureSignedIn() {
   });
 }
 
-export { doc, collection, getDoc, setDoc, updateDoc, onSnapshot, serverTimestamp };
+export { doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp };

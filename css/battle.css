@@ -817,6 +817,193 @@ body.light-mode .navbar { background: rgba(255, 255, 255, 0.92); }
   box-shadow: 0 0 28px rgba(251, 191, 36, 0.22);
 }
 
+/* Free-For-All Multiplayer Extensions (2..12 players) */
+.players-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.player-slot.is-me {
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+}
+
+.kick-btn {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  background: rgba(244, 63, 94, 0.14);
+  color: #fb7185;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.kick-btn:hover {
+  background: #f43f5e;
+  color: #fff;
+}
+
+.ffa-hud {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 18px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ffa-hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.ffa-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 9px;
+}
+
+.ffa-chip {
+  background: var(--bg-elev);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 11px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  position: relative;
+}
+
+.ffa-chip.is-me { border-color: var(--cyan); background: rgba(56, 189, 248, 0.08); }
+.ffa-chip.rank-1 { border-color: rgba(251, 191, 36, 0.75); }
+.ffa-chip.rank-2 { border-color: rgba(203, 213, 225, 0.65); }
+.ffa-chip.rank-3 { border-color: rgba(217, 119, 6, 0.65); }
+
+.ffa-rank {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  font-weight: 900;
+  min-width: 24px;
+  text-align: center;
+}
+
+.ffa-avatar {
+  font-size: 22px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.ffa-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.ffa-name {
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ffa-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.ffa-score {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--amber);
+}
+
+.ffa-dot {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.ffa-dot.done { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+.ffa-dot.wait { background: rgba(148, 163, 184, 0.16); color: var(--text-muted); }
+
+.reveal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.podium-stage {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.podium-card.silver { border-color: #cbd5e1; }
+.podium-card.bronze { border-color: #d97706; }
+
+.standings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.standing-row {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 13px;
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.standing-row.is-me { border-color: var(--cyan); }
+
+.log-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.log-pick-chip {
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+}
+
+.log-pick-chip.ok { border-color: rgba(16, 185, 129, 0.55); color: var(--emerald); }
+.log-pick-chip.bad { border-color: rgba(244, 63, 94, 0.5); color: var(--rose); }
+
 .log-item {
   background: var(--bg-card);
   border: 1.5px solid var(--border);
@@ -833,4 +1020,5 @@ body.light-mode .navbar { background: rgba(255, 255, 255, 0.92); }
   .hud-player.right { flex-direction: row; text-align: right; }
   .hero-card h1 { font-size: 23px; }
   .q-en-box { font-size: 16.5px; }
+  .ffa-board { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); }
 }
