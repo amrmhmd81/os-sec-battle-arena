@@ -429,7 +429,7 @@ async function updateSettings(patch) {
   if (!isHost() || !state.room || state.room.status !== "waiting") return;
   const next = { ...state.room.settings, ...patch };
   const maxAvail = getPoolForSource(next.source).length;
-  if (next.questionCount > maxAvail) next.questionCount = Math.max(5, Math.min(50, maxAvail));
+  if (next.questionCount > maxAvail) next.questionCount = Math.max(5, Math.min(300, maxAvail));
   state.room.settings = next;
   try {
     await updateDoc(doc(db, "rooms", state.roomId), {
@@ -445,7 +445,7 @@ async function startGame() {
   if (!isHost() || !state.room || !state.room.guestUid) return;
   const s = state.room.settings;
   const pool = shuffle(getPoolForSource(s.source));
-  const count = Math.min(s.questionCount, pool.length, 50);
+  const count = Math.min(s.questionCount, pool.length, 300);
   const chosen = pool.slice(0, count);
 
   const plan = chosen.map((q) => ({
@@ -484,15 +484,19 @@ async function submitMyAnswer(displayChoiceIdx, timedOut = false) {
   const originalChoice = displayChoiceIdx >= 0 ? order[displayChoiceIdx] : -1;
   const isCorrect = !timedOut && originalChoice === q.answer;
 
+  const isInfinity = r.settings.timerSeconds === 0;
   const roundMs = r.settings.timerSeconds * 1000;
   const startedMs = r.roundStartedAt ? r.roundStartedAt.toMillis() : nowServerMs();
-  const elapsedMs = Math.max(0, Math.min(roundMs, nowServerMs() - startedMs));
-  const timeLeftMs = Math.max(0, roundMs - elapsedMs);
+  const rawElapsedMs = Math.max(0, nowServerMs() - startedMs);
+  const elapsedMs = isInfinity ? Math.min(86400000, rawElapsedMs) : Math.min(roundMs, rawElapsedMs);
+  const timeLeftMs = isInfinity ? 0 : Math.max(0, roundMs - elapsedMs);
 
   let points = 0;
   if (isCorrect) {
     if (r.settings.speedBonus) {
-      const speedBonus = Math.round(50 * (timeLeftMs / roundMs));
+      const speedBonus = isInfinity
+        ? Math.round(50 * Math.max(0, 60000 - elapsedMs) / 60000)
+        : Math.round(50 * (timeLeftMs / roundMs));
       const prevStreak = getCurrentStreakBefore(state.uid, matchRound, qIndex);
       const streakBonus = prevStreak >= 2 ? 15 : 0;
       points = 100 + speedBonus + streakBonus;
@@ -662,6 +666,7 @@ function getSecondsLeft() {
   const r = state.room;
   if (!r || r.status !== "playing") return 0;
   const total = r.settings.timerSeconds;
+  if (total === 0) return null; // Infinity timer (no countdown)
   if (!r.roundStartedAt) return total;
   const elapsedSec = (nowServerMs() - r.roundStartedAt.toMillis()) / 1000;
   return Math.max(0, Math.ceil(total - elapsedSec));
@@ -672,8 +677,23 @@ function syncTimerLoop() {
   const r = state.room;
   if (!r || r.status !== "playing") return;
 
+  // Infinity timer mode: show ∞ and never auto-timeout
+  if (r.settings.timerSeconds === 0) {
+    const ring = document.getElementById("timerRing");
+    const bar = document.getElementById("timerBarFill");
+    if (ring) {
+      ring.textContent = "∞";
+      ring.className = "timer-ring";
+    }
+    if (bar) {
+      bar.style.width = "100%";
+      bar.style.background = "linear-gradient(90deg,#10b981,#38bdf8)";
+    }
+    return;
+  }
+
   const tick = () => {
-    if (!state.room || state.room.status !== "playing") {
+    if (!state.room || state.room.status !== "playing" || state.room.settings.timerSeconds === 0) {
       stopTimer();
       return;
     }
@@ -833,15 +853,23 @@ function renderLobby() {
         <div>
           <label style="display:block;font-weight:800;font-size:13px;margin-bottom:5px;">🔢 عدد أسئلة الجولة:</label>
           <select class="input" id="setCount" ${host ? "" : "disabled"} style="font-size:14px;padding:9px 12px;">
-            ${[5, 10, 15, 20, 30, 50].filter((n) => n <= Math.max(availCount, 5)).map((n) => `<option value="${n}" ${s.questionCount === n ? "selected" : ""}>${n} أسئلة</option>`).join("")}
-            ${![5, 10, 15, 20, 30, 50].includes(s.questionCount) ? `<option value="${s.questionCount}" selected>${s.questionCount} أسئلة</option>` : ""}
+            ${(() => {
+              const presets = [5, 10, 15, 20, 30, 50, 75, 100, 150, 200].filter((n) => n < availCount);
+              const opts = presets.map((n) => `<option value="${n}" ${s.questionCount === n ? "selected" : ""}>${n} سؤال</option>`);
+              opts.push(`<option value="${availCount}" ${s.questionCount === availCount ? "selected" : ""}>🔥 كل الأسئلة المتاحة (${availCount} سؤال)</option>`);
+              if (!presets.includes(s.questionCount) && s.questionCount !== availCount) {
+                opts.push(`<option value="${s.questionCount}" selected>${s.questionCount} سؤال</option>`);
+              }
+              return opts.join("");
+            })()}
           </select>
         </div>
 
         <div>
           <label style="display:block;font-weight:800;font-size:13px;margin-bottom:5px;">⏱️ التايمر لكل سؤال:</label>
           <select class="input" id="setTimer" ${host ? "" : "disabled"} style="font-size:14px;padding:9px 12px;">
-            ${[15, 20, 25, 30, 45].map((t) => `<option value="${t}" ${s.timerSeconds === t ? "selected" : ""}>${t} ثانية</option>`).join("")}
+            <option value="0" ${s.timerSeconds === 0 ? "selected" : ""}>♾️ مفتوح بدون تايمر (Infinity)</option>
+            ${[15, 20, 25, 30, 45, 60].map((t) => `<option value="${t}" ${s.timerSeconds === t ? "selected" : ""}>${t} ثانية</option>`).join("")}
           </select>
         </div>
 
@@ -898,6 +926,7 @@ function renderMatch() {
   const totals = computeTotals(r.matchRound);
   const showAr = isReveal || !r.settings.englishOnly || state.showArOverride;
   const keys = ["A", "B", "C", "D"];
+  const isInfinity = r.settings.timerSeconds === 0;
   const leftSec = isReveal ? 0 : getSecondsLeft();
   const readyCount = (r.hostReadyNext ? 1 : 0) + (r.guestReadyNext ? 1 : 0);
   const iAmReady = isHost() ? r.hostReadyNext : r.guestReadyNext;
@@ -918,8 +947,8 @@ function renderMatch() {
       </div>
 
       <div class="timer-center">
-        <div class="timer-ring" id="timerRing">${isReveal ? "✓" : leftSec}</div>
-        <div style="font-size:12.5px;font-weight:900;color:var(--cyan);">سؤال ${qIndex + 1} / ${r.questionPlan.length}</div>
+        <div class="timer-ring" id="timerRing">${isReveal ? "✓" : isInfinity ? "∞" : leftSec}</div>
+        <div style="font-size:12.5px;font-weight:900;color:var(--cyan);">سؤال ${qIndex + 1} / ${r.questionPlan.length}${isInfinity && !isReveal ? " • وقت مفتوح" : ""}</div>
       </div>
 
       <div class="hud-player right">
@@ -935,10 +964,10 @@ function renderMatch() {
     </div>
 
     <div class="prog-track">
-      <div class="prog-fill" id="timerBarFill" style="width:${isReveal ? 0 : Math.round((leftSec / r.settings.timerSeconds) * 100)}%;background:linear-gradient(90deg,#6366f1,#38bdf8);"></div>
+      <div class="prog-fill" id="timerBarFill" style="width:${isReveal ? 0 : isInfinity ? 100 : Math.round((leftSec / r.settings.timerSeconds) * 100)}%;background:${isInfinity ? "linear-gradient(90deg,#10b981,#38bdf8)" : "linear-gradient(90deg,#6366f1,#38bdf8)"};"></div>
     </div>
 
-    ${!isReveal && !myAns && friendAns ? `<div class="friend-hurry">⚡ ${escapeHtml(friendName)} جاوب بالفعل! أسرع اختار إجابتك قبل ما التايمر يخلص!</div>` : ""}
+    ${!isReveal && !myAns && friendAns ? `<div class="friend-hurry">${isInfinity ? `⚡ ${escapeHtml(friendName)} جاوب بالفعل! خُد وقتك واختار إجابتك عشان نكشف الصح سوا!` : `⚡ ${escapeHtml(friendName)} جاوب بالفعل! أسرع اختار إجابتك قبل ما التايمر يخلص!`}</div>` : ""}
 
     <div class="question-card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
