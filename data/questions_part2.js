@@ -1,16 +1,16 @@
-// OS Security Quiz Arena — Questions 61 to 120 (Level 3: 35 Qs, Level 4: 25 Qs)
-// Includes ALL remaining Ali Tito Question Bank Scenarios so all 50 scenarios (1..50) are 100% covered!
+// OS Security Quiz Arena & Live Battle — Balanced Questions 61 to 121 (Level 3 & Level 4)
+// All 50 Ali Tito Question Bank Scenarios (1..50) 100% preserved & length-balanced!
 window.OS_SEC_QUESTIONS_PART2 = [
-  // ==================== LEVEL 3 (35 Questions — Real-World Scenarios) ====================
+  // ==================== LEVEL 3 (36 Questions — Real-World Scenarios, Balanced) ====================
   {
     id: "Q061", level: 3, chapter: 7, guideSlide: 28, source: "Question Bank #1", bankScenarioNum: 1,
     qEn: "A developer writes a program that tries to write directly to the hard disk bypassing the OS to save time, and it immediately crashes. Why did it fail, and what mechanism MUST it use instead?",
     qAr: "مبرمج كتب برنامج يحاول يكتب على الهارد مباشرة متجاهلاً الـ OS عشان يوفر وقت، فالبرنامج عمل Crash فوراً. ليه فشل وإيه الآلية الصح؟",
     options: [
-      "User Space programs cannot access hardware directly; it must use System Calls to ask the kernel",
-      "The hard drive is full; it must use BitLocker",
-      "It needs a magnetic card for physical authentication",
-      "It should disable the firewall first"
+      "User Space blocks direct disk writes; use System Calls",
+      "BIOS blocks unencrypted writes; enable BitLocker",
+      "The hardware driver requires admin login; trigger Windows UAC first",
+      "The file ACL is read-only by default; execute chmod 755 before writing"
     ],
     answer: 0,
     hintAr: "البرامج في User Space ممنوع تلمس الهاردوير مباشرة — لازم تعدي على الكوبري!",
@@ -21,10 +21,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "You are designing software that needs to understand the exact machine-level commands the CPU executes. Which layer serves as the bridge between software instructions and physical hardware execution?",
     qAr: "بتصمم سوفتوير محتاج يفهم أوامر لغة الآلة اللي الـ CPU بينفذها — أنهي طبقة هي الجسر بين تعليمات السوفتوير والتنفيذ الفيزيائي على الهاردوير؟",
     options: [
-      "User Space",
+      "User Space Application Layer",
       "Instruction Set Architecture (ISA)",
-      "Application Whitelist",
-      "Windows Registry"
+      "Application Whitelist Policy Layer",
+      "Windows Registry Configuration Layer"
     ],
     answer: 1,
     hintAr: "الطبقة السادسة في النموذج الطبقي فوق الـ Hardware مباشرة!",
@@ -35,10 +35,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "A computer powers on and successfully initializes its hardware, but fails to load the OS kernel. Which layer handles hardware initialization during startup, and where is the failure occurring?",
     qAr: "جهاز فتح وجهّز الهاردوير بنجاح، بس فشل يحمّل الـ OS Kernel — أنهي مكون بيجهز الهاردوير وقت الإقلاع وفين العطل؟",
     options: [
-      "The WAF failed to inspect HTTP packets",
-      "BIOS initializes hardware during startup; the failure is in the BIOS-to-Kernel transition (Bootloader / boot sector)",
-      "The printer driver is missing in User Space",
-      "System Restore deleted the RAM"
+      "Layer 6 WAF starts hardware; failure is HTTP packet filtering",
+      "BIOS initializes hardware; failure is in Bootloader-to-Kernel handoff",
+      "HAL starts hardware; failure is a missing PCL printer driver",
+      "System Restore initializes hardware; failure is a wiped temporary RAM cache"
     ],
     answer: 1,
     hintAr: "طبقة 5 فيها حاجتين: واحدة بتبدأ وقت التشغيل والتانية بتستلم بعدها!",
@@ -49,10 +49,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "A malicious application tries to manage CPU scheduling directly. What security risk does this pose, and which layer prevents it?",
     qAr: "تطبيق خبيث بيحاول يتحكم في جدولة الـ CPU مباشرة — إيه الخطر الأمني وأنهي طبقة بتتحكم في ده وتمنعه؟",
     options: [
-      "Risk: Copyright infringement | Layer: Physical World",
-      "Risk: Monopolizing resources causing Denial of Service (DoS) | Layer: Kernel",
-      "Risk: SQL Injection | Layer: HAL",
-      "Risk: Adware pop-ups | Layer: Browser"
+      "Risk: Software copyright infringement | Layer: Physical World",
+      "Risk: Resource monopolization (DoS) | Layer: Kernel",
+      "Risk: Database SQL injection breach | Layer: HAL",
+      "Risk: Unwanted browser pop-up adware | Layer: User Space"
     ],
     answer: 1,
     hintAr: "لو برنامج واحد استولى على الـ CPU كله، باقي النظام هيقف!",
@@ -63,10 +63,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "An application needs to fetch data from 'report.txt' on disk. What is the exact sequence between User Space and Kernel Space?",
     qAr: "تطبيق عايز يقرأ بيانات من ملف report.txt على الهارد — إيه الترتيب الصح للتعامل بين User Space و Kernel Space؟",
     options: [
-      "App reads disk directly → notifies User Space",
-      "App in User Space invokes a System Call like read() → switches to Kernel Space to verify permissions & read disk via driver → Kernel returns data to program memory",
-      "Kernel opens Notepad → BIOS formats the disk → App displays text",
-      "User emails report.txt to Kerberos"
+      "App bypasses kernel to read sectors and notify User Space",
+      "App calls read() → Kernel checks ACL & reads disk → returns data",
+      "Kernel runs Notepad in Ring 0 while BIOS formats sectors",
+      "User sends a Kerberos ticket to BIOS to stream files directly"
     ],
     answer: 1,
     hintAr: "افتكر رسمة الـ 4 خطوات لمثال Notepad/gedit و read()!",
@@ -77,10 +77,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "You connect a brand-new printer model to your computer, but the OS cannot communicate with it. What component is missing, and which OS layer does it belong to?",
     qAr: "وصلّت طابعة بموديل جديد تماماً بالكمبيوتر بس الـ OS مش قادر يتواصل معاها — إيه اللي ناقص وتبع أنهي طبقة؟",
     options: [
-      "Missing: Antivirus | Layer: User Space",
-      "Missing: Device Driver | Layer: Hardware Abstraction Layer (HAL)",
+      "Missing: Antivirus | Layer: User",
+      "Missing: Device Driver | Layer: HAL",
       "Missing: SAM Database | Layer: Physical World",
-      "Missing: SIEM Agent | Layer: BIOS"
+      "Missing: SIEM Collector | Layer: Kernel / BIOS"
     ],
     answer: 1,
     hintAr: "الطبقة الرابعة اللي بتترجم أوامر الطباعة للطابعة!",
@@ -90,7 +90,7 @@ window.OS_SEC_QUESTIONS_PART2 = [
     id: "Q067", level: 3, chapter: 6, guideSlide: 23, source: "Question Bank #7", bankScenarioNum: 7,
     qEn: "An attacker sends an unusually long string into an app's input field, crashing the app and gaining root shell access. What vulnerability did they exploit?",
     qAr: "مهاجم بعت نص طويل جداً في خانة إدخال ببرنامج، فالبرنامج عمل Crash والمهاجم خد صلاحيات root — استغل أنهي ثغرة؟",
-    options: ["Session Hijacking", "Buffer Overflow", "Phishing", "Clickjacking"],
+    options: ["Session Hijacking", "Buffer Overflow", "Credential Phishing", "Browser Clickjacking"],
     answer: 1,
     hintAr: "بيانات أكتر من سعة المساحة المحجوزة في الذاكرة فطَفحت فوق اللي جنبها!",
     explanationAr: "سيناريو 7 من بنك الأسئلة: هجمة Buffer Overflow — البيانات الزيادة طفحت خارج الـ Target Buffer وكتبت فوق الذاكرة المجاورة (Return Address) فنفذت Shellcode وادّته root!"
@@ -100,10 +100,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "A badly written legacy accounting program causes frequent OS crashes by corrupting hardware memory and harming data integrity. What are the TWO course-recommended options?",
     qAr: "برنامج محاسبة قديم مكتوب بشكل سيء بيسبب كراشات متكررة وتلف في الذاكرة وسلامة البيانات — إيه الحلين المذكورين في المنهج؟",
     options: [
-      "Install P2P software or disable UAC",
-      "Stop using the program OR apply a patch / service pack to fix it",
-      "Disable the firewall OR turn off BitLocker",
-      "Format the BIOS OR install Telnet"
+      "Install peer-to-peer sharing OR disable Windows UAC prompts",
+      "Stop using the program OR apply a vendor patch/service pack",
+      "Disable the host firewall OR remove BitLocker AES encryption",
+      "Reset the BIOS startup password OR enable plaintext Telnet"
     ],
     answer: 1,
     hintAr: "الحلين البسيطين في Slide 11: يا توقفه، يا ترقّعه!",
@@ -114,10 +114,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "Employees use Peer-to-Peer (P2P) file-sharing software on office PCs, leading to leaked confidential company documents. Which security concepts are violated and what action is required?",
     qAr: "موظفين بيشغلوا برامج P2P على أجهزة الشركة فحصل تسريب لمستندات سرية — إيه اللي انتُهك وإيه التصرف الصح؟",
     options: [
-      "Violates Privacy & Confidentiality; Action: Block P2P file-sharing software",
-      "Violates CPU Scheduling; Action: Add more RAM",
-      "Violates BIOS Booting; Action: Enable Guest account",
-      "Violates Print Spooling; Action: Update printer drivers"
+      "Privacy & Confidentiality violated; block P2P software",
+      "CPU Round-Robin violated; upgrade workstation RAM",
+      "BIOS startup auth violated; enable Guest accounts",
+      "HAL print spooling violated; reinstall signed printer drivers"
     ],
     answer: 0,
     hintAr: "أحد الأسباب الخمسة لمنع P2P في Slide 5!",
@@ -128,10 +128,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "A Windows server running IIS (Internet Information Services) is compromised. Based on the course, was IIS a random fluke or a prime known target?",
     qAr: "سيرفر ويندوز مشغّل IIS اتخترق — حسب المنهج دي صدفة نادرة ولا هدف معروف جداً؟",
     options: [
-      "A random fluke; IIS has never had vulnerabilities",
-      "A prime known target — IIS is listed #1 among the Top 10 Windows vulnerabilities and needs hardening, patching, or removal if unused",
-      "IIS is a Linux-only kernel module",
-      "IIS is an antivirus tool that cannot be attacked"
+      "A rare random fluke because Microsoft IIS has no documented flaws",
+      "Prime target — top Windows vulnerability; harden, patch, or remove",
+      "A Linux-only kernel module that cannot actually be exploited on Windows",
+      "An internal Microsoft antivirus service that is immune to remote attack"
     ],
     answer: 1,
     hintAr: "راجع أول عنصر في قائمة الـ Top 10 Vulnerabilities to Windows Systems!",
@@ -142,10 +142,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "An employee reuses their Windows login password for personal email; the email gets breached and attackers log into the Windows OS. Which Windows vulnerability area and policy best practice apply?",
     qAr: "موظف بيستخدم نفس باسورد ويندوز لإيميله الشخصي؛ الإيميل اتسرق فالمهاجمين دخلوا على الويندوز — ده تبع أنهي ثغرة وأنهي قاعدة حماية؟",
     options: [
-      "SNMP vulnerability — disable BIOS",
-      "Windows Authentication vulnerability — enforce policy to protect passwords, avoid default passwords, and forbid password reuse",
-      "MDAC vulnerability — enable P2P",
-      "HAL vulnerability — reinstall printer driver"
+      "SNMP flaw — disable BIOS startup passwords immediately",
+      "Windows Auth weakness — protect passwords, ban defaults & reuse",
+      "MDAC database library flaw — enable open peer-to-peer file sharing",
+      "HAL device driver flaw — reinstall signed printer drivers via Control Panel"
     ],
     answer: 1,
     hintAr: "الخلل في إدارة بيانات الدخول في ويندوز!",
@@ -156,10 +156,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "While installing a brand-new server OS, a technician immediately plugs it into the open internet to download drivers. What critical Installation guideline did they violate?",
     qAr: "أثناء تنصيب سيرفر جديد، فني وصّله فوراً بالإنترنت المفتوح عشان ينزل تعريفات — إيه قاعدة التنصيب الحرجة اللي خالفها؟",
     options: [
-      "Machines should NOT connect to the network until secured (or only via a limited firewall with no inbound connections)",
-      "Drivers must always be downloaded via P2P",
-      "Servers must run Telnet before patching",
-      "Passwords must be left blank during installation"
+      "Do not connect to open networks until the machine is secured",
+      "Drivers must always be downloaded via peer-to-peer networks",
+      "Fresh servers must enable plaintext Telnet before patching",
+      "Admin passwords must stay blank until the final reboot"
     ],
     answer: 0,
     hintAr: "أول نقطة في Slide 37 تحت Installation!",
@@ -170,10 +170,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "You want to prevent an insider from plugging in a malicious bootable USB flash drive and restarting the computer to load another OS. What configuration prevents this?",
     qAr: "عايز تمنع أي شخص يحط فلاشة USB خبيثة ويعمل ريستارت عشان يقلع من نظام تاني — إيه التعديل المطلوب؟",
     options: [
-      "Enable Guest account in Control Panel",
-      "Disable bootable media (USB/CD) in BIOS and protect BIOS changes with a password",
-      "Install Adobe Flash Plugin",
-      "Turn off UAC"
+      "Enable default Guest account in Control Panel",
+      "Disable bootable USB/CD media and set a BIOS password",
+      "Install Flash Plugin and stop browser updates",
+      "Turn off Windows User Account Control (UAC) elevation prompts"
     ],
     answer: 1,
     hintAr: "خطوتين من تأمين الـ Booting في Slide 37!",
@@ -184,10 +184,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "An audit reveals a production server has 'Print Spooler' running even though no printers are attached. Which hardening step was missed?",
     qAr: "مراجعة أمنية اكتشفت إن سيرفر شغال عليه خدمة Print Spooler رغم إن مفيش ولا طابعة متوصلة بيه — إيه خطوة الـ Hardening المفقودة؟",
     options: [
-      "Remove Unnecessary Support (more software = more vulnerabilities)",
+      "Remove Unnecessary Support",
       "Install Additional Software",
-      "Bare-Metal Recovery",
-      "Archive for 10 years"
+      "Bare-Metal System Recovery",
+      "Long-Term Legal Archiving"
     ],
     answer: 0,
     hintAr: "قاعدة: كل برنامج أو خدمة زيادة = ثغرات زيادة!",
@@ -198,10 +198,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "An admin creates account 'User1' with a blank password intending to let the user set one next week. Which User Administration best practice does this violate?",
     qAr: "أدمن أنشأ حساب User1 بباسورد فاضي على أساس الموظف يحط باسورد الأسبوع الجاي — خالف أنهي قاعدة في إدارة المستخدمين؟",
     options: [
-      "Always provide a password to an account AND force the user to change it at the first logon",
-      "Always use the same default password for everyone",
-      "Allow blank passwords for limited users only",
-      "Store passwords in a public shared folder"
+      "Set a password and force change at first logon",
+      "Share one default password for all accounts",
+      "Allow blank passwords on limited accounts",
+      "Post temp passwords in a shared folder"
     ],
     answer: 0,
     hintAr: "ممارسة رقم 2 في Slide 15 (User Administration)!",
@@ -226,10 +226,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "A junior admin wants to manage a remote Linux server using Telnet. Should you approve this request?",
     qAr: "أدمن مبتدئ عايز يدير سيرفر لينكس عن بُعد باستخدام Telnet — توافق على طلبه ولا لأ وليه؟",
     options: [
-      "Yes, Telnet uses AES-256 encryption",
-      "No — reject Telnet because it sends plaintext; require SSH (Secure Shell) to encrypt transmissions",
-      "Yes, if the server has a Print Spooler disabled",
-      "Only on weekends"
+      "Approve because Telnet wraps sessions in AES-256",
+      "Reject Telnet (plaintext); require encrypted SSH instead",
+      "Approve it as long as Print Spooler is disabled on the remote host",
+      "Approve it strictly for weekend scheduled maintenance batch jobs"
     ],
     answer: 1,
     hintAr: "Telnet بيبعت الباسورد والأوامر كنص مكشوف (Plaintext)!",
@@ -240,10 +240,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "Microsoft released a critical Windows security patch, but you worry it might break your company's custom app. What should you do before deploying it to live servers?",
     qAr: "مايكروسوفت نزّلت تحديث أمني مهم، بس إنت خايف يبوّظ برنامج مخصص للشركة — تعمل إيه قبل ما تنزّله على السيرفرات الحقيقية؟",
     options: [
-      "Never install security patches again",
-      "Apply the patch in a test environment / sandbox first (Regular testing of security) to verify compatibility",
-      "Disable the firewall and install immediately on live production",
-      "Switch the server to P2P mode"
+      "Stop applying Windows updates across live servers",
+      "Test the patch in a sandbox/test environment first",
+      "Disable the firewall and patch live servers directly",
+      "Migrate the custom application onto an unauthenticated P2P file share"
     ],
     answer: 1,
     hintAr: "مهمة من مهام الـ Maintenance: اختبر قبل الـ Live!",
@@ -254,10 +254,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "An attacker with physical access to a server restarts it and tries to enter setup to change the BIOS boot order. What prevents them from changing BIOS settings?",
     qAr: "مهاجم وصل فيزيائياً للسيرفر وعمل ريستارت وحاول يغير ترتيب الإقلاع في الـ BIOS — إيه اللي هيمنعه؟",
     options: [
-      "Protecting BIOS changes with a strong BIOS password",
-      "Running Microsoft Word",
-      "Enabling automatic browser extension updates",
-      "Using chmod 755"
+      "Protecting BIOS setup with a password",
+      "Updating Microsoft Word printer drivers",
+      "Enabling automatic browser extension patches",
+      "Running Linux chmod 755 on user folders"
     ],
     answer: 0,
     hintAr: "إعداد أمان في مرحلة Booting بيقفل شاشة الـ BIOS نفسها!",
@@ -268,10 +268,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "During OS hardening, you must use a limited network to pull official updates. What is the ideal firewall configuration for this stage?",
     qAr: "أثناء الـ Hardening محتاج توصل شبكة محدودة لتنزيل التحديثات الرسمية — إيه إعداد الـ Firewall المثالي؟",
     options: [
-      "Allow all inbound traffic and block all outbound traffic",
-      "No inbound connections allowed; outbound allowed ONLY to certain key trusted sites (e.g., official update servers)",
-      "Disable the firewall completely during setup",
-      "Allow inbound RDP from any IP"
+      "Permit all inbound traffic and block all outbound",
+      "No inbound; outbound only to trusted key update sites",
+      "Disable the local firewall until installs finish",
+      "Allow unrestricted inbound RDP access from any external internet IP address"
     ],
     answer: 1,
     hintAr: "مفيش أي حد يدخل من برة، والخروج لمواقع محددة بس!",
@@ -282,10 +282,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "Where in the Windows GUI do you verify whether a specific user has Read or Write permissions on a confidential file?",
     qAr: "فين في واجهة ويندوز الرسومية (GUI) تتأكد هل مستخدم معين ليه صلاحية Read أو Write على ملف سري؟",
     options: [
-      "Right-click file → Properties → Security tab (check Allow / Deny boxes)",
-      "Open Device Manager → Display Adapters",
-      "Open msconfig → Boot tab",
-      "Open Outlook Express → Inbox"
+      "Right-click → Properties → Security tab",
+      "Open Device Manager → Display Adapters tab",
+      "Open msconfig utility → Boot Options tab",
+      "Open Outlook Express → Folder Rules tab"
     ],
     answer: 0,
     hintAr: "كليك يمين على الملف ← خصائص ← تبويب الأمان!",
@@ -296,10 +296,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "You suspect a user modified a hidden Windows startup program configuration. Which centralized database stores this setting, and which tool lets you view everything in it?",
     qAr: "شاكك إن مستخدم عدّل إعداد مخفي لبرامج بداية التشغيل في ويندوز — أنهي قاعدة بيانات مركزية بتخزنه وإيه الأداة اللي تخليك تشوف كل حاجة فيها؟",
     options: [
-      "Database: SAM | Tool: MBSA",
-      "Database: Windows Registry | Tool: regedit",
-      "Database: MSSQL | Tool: Nessus",
-      "Database: Archive | Tool: Perl"
+      "DB: SAM | Tool: MBSA",
+      "DB: Registry | Tool: regedit",
+      "DB: MSSQL | Tool: Nessus",
+      "DB: Archive | Tool: Perl"
     ],
     answer: 1,
     hintAr: "سجل ويندوز المركزي وأداة تعديله المشهورة!",
@@ -309,7 +309,7 @@ window.OS_SEC_QUESTIONS_PART2 = [
     id: "Q083", level: 3, chapter: 10, guideSlide: 37, source: "Question Bank #23", bankScenarioNum: 23,
     qEn: "A company laptop is stolen; the thief removes the hard drive and connects it to another PC to read the files. Which built-in Windows feature keeps the data unreadable?",
     qAr: "لابتوب شركة اتسرق والحرامي فك الهارد ووصّله بجهاز تاني عشان يقرأ الملفات — أنهي ميزة في ويندوز تخلي الهارد غير قابل للقراءة؟",
-    options: ["System Restore", "BitLocker (Full Disk Encryption with AES)", "Windows Scripting Host", "Task Manager"],
+    options: ["Windows System Restore", "BitLocker (AES Disk Encryption)", "Windows Scripting Host (WSH)", "Windows Task Manager Utility"],
     answer: 1,
     hintAr: "تشفير القرص بالكامل بـ AES!",
     explanationAr: "سيناريو 23 من بنك الأسئلة: BitLocker بيشفر الهارد بالكامل بخوارزمية AES، فحتى لو الهارد اتفك وركب في جهاز تاني هيبقى مشفر ومستحيل يتقري من غير مفتاح التشفير."
@@ -319,10 +319,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "You need a quick, FREE Microsoft tool to check whether a Windows machine meets minimal recommended security requirements. Which tool do you use?",
     qAr: "محتاج أداة سريعة ومجانية من مايكروسوفت تفحص هل جهاز ويندوز مستوفي الحد الأدنى الموصى به للأمان — تستخدم إيه؟",
     options: [
-      "Parallels Desktop",
+      "Parallels Desktop VM Manager",
       "Microsoft Baseline Security Analyzer (MBSA)",
-      "VMware ESXi",
-      "Internet Explorer"
+      "VMware ESXi Bare-Metal Hypervisor",
+      "Microsoft Internet Explorer Browser"
     ],
     answer: 1,
     hintAr: "اختصاره من 4 حروف ومكتوب جنبه في السلايد 'It's free'!",
@@ -332,7 +332,7 @@ window.OS_SEC_QUESTIONS_PART2 = [
     id: "Q085", level: 3, chapter: 10, guideSlide: 36, source: "Question Bank #25", bankScenarioNum: 25,
     qEn: "After installing a bad hardware driver, Windows becomes unstable and corrupted. Which built-in Windows feature rolls the OS back to a previous working state?",
     qAr: "بعد تنصيب تعريف هاردوير بايظ، ويندوز بقى غير مستقر — أنهي ميزة في ويندوز ترجّع النظام لحالته السليمة السابقة؟",
-    options: ["System Restore", "BitLocker", "Kerberos", "SNMP"],
+    options: ["System Restore", "BitLocker AES", "Kerberos Auth", "SNMP Monitor"],
     answer: 0,
     hintAr: "نقاط استعادة النظام!",
     explanationAr: "سيناريو 25 من بنك الأسئلة: ميزة System Restore بترجّع ملفات وإعدادات النظام لنقطة استعادة سابقة (Restore Point) قبل ما التعريف البايظ ينزل."
@@ -345,7 +345,7 @@ window.OS_SEC_QUESTIONS_PART2 = [
       "User Account Control (UAC)",
       "Encrypting File System (EFS)",
       "Hardware Abstraction Layer (HAL)",
-      "Peer-to-Peer Sharing"
+      "Windows Peer-to-Peer Sharing"
     ],
     answer: 0,
     hintAr: "بتعامل الأدمن كمستخدم عادي ومبتديلوش صلاحيات إلا عند الحاجة!",
@@ -356,10 +356,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "During Windows hardening, you disable the unused built-in 'Guest' account. Which User Administration / Authentication hardening practice are you applying?",
     qAr: "أثناء تقوية ويندوز عطّلت حساب Guest غير المستخدم — إيه الممارسة الأمنية اللي طبّقتها هنا؟",
     options: [
-      "Remove or disable old/unused accounts",
-      "Enable P2P file sharing",
-      "Increase password lifespan to 10 years",
-      "Apply Bare-Metal Recovery"
+      "Remove or disable old accounts",
+      "Enable P2P network file sharing",
+      "Extend password lifespan to 10 years",
+      "Execute Bare-Metal system recovery"
     ],
     answer: 0,
     hintAr: "مذكورة في Slide 40 تحت Configure Authentication!",
@@ -370,10 +370,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "Your company wants to run BOTH Linux and Windows servers simultaneously on a single physical server with strong isolation. What technology and layer enable this?",
     qAr: "شركتك عايزة تشغّل سيرفر Linux وسيرفر Windows في نفس الوقت على جهاز فيزيائي واحد مع عزل تام — إيه التقنية والطبقة المسؤولة؟",
     options: [
-      "Technology: Virtualization | Layer: Hypervisor (Virtualization Layer)",
-      "Technology: Archiving | Layer: Physical World",
-      "Technology: Channel Encryption | Layer: WAF",
-      "Technology: Logging | Layer: SAM"
+      "Virtualization | Hypervisor Layer",
+      "Archiving | Physical World Layer",
+      "Channel Encryption | Application WAF Layer",
+      "Structured Logging | SAM Database Layer"
     ],
     answer: 0,
     hintAr: "زي مثال VMware ESXi اللي شغّل Windows و Ubuntu و CentOS على سيرفر واحد!",
@@ -384,10 +384,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "A security analyst wants to run and analyze a suspected virus without risking infection of their main workstation. How does Virtualization make this safe?",
     qAr: "محلل أمني عايز يشغّل ويفحص فيروس مشبوه من غير ما يعدي جهازه الأساسي — إزاي الـ Virtualization بتحميه؟",
     options: [
-      "Virtualization automatically deletes all viruses on sight",
-      "Virtualization adds a level of indirection — running the virus inside an isolated Virtual Machine damages only the virtual object, protecting the physical host",
-      "Virtualization turns off the CPU completely",
-      "Virtualization converts viruses into Perl scripts"
+      "Virtualization auto-deletes malicious binaries before load",
+      "Indirection isolates damage inside the VM, protecting the host",
+      "Virtualization disables the CPU and runs binaries in RAM",
+      "Virtualization automatically translates Windows viruses into safe Perl log scripts"
     ],
     answer: 1,
     hintAr: "بتضيف Level of Indirection وعزل كامل بين الـ Virtual Guest والـ Physical Host!",
@@ -397,7 +397,7 @@ window.OS_SEC_QUESTIONS_PART2 = [
     id: "Q090", level: 3, chapter: 10, guideSlide: 38, source: "Question Bank #32", bankScenarioNum: 32,
     qEn: "Which virtualization software is specifically referenced in the Question Bank as a popular tool for running Virtual Machines on a Mac desktop?",
     qAr: "إيه برنامج المحاكاة الافتراضية المذكور بالاسم في بنك الأسئلة لتشغيل أنظمة افتراضية على أجهزة Mac؟",
-    options: ["Parallels Desktop", "msconfig", "regedit", "MBSA"],
+    options: ["Parallels Desktop", "Windows msconfig", "Registry regedit", "Microsoft MBSA"],
     answer: 0,
     hintAr: "مشهور جداً على أجهزة macOS لتشغيل ويندوز جنب الماك!",
     explanationAr: "سيناريو 32 من بنك الأسئلة: برنامج Parallels Desktop هو البرنامج المشهور المذكور لتشغيل Virtual Machines على أجهزة Mac."
@@ -407,10 +407,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "In the Bank Analogy (Gold = Data, Safe = Database, Building = OS), what happens if the Bank Building (OS) is compromised?",
     qAr: "في تشبيه البنك (الذهب=البيانات، الخزنة=الداتابيز، المبنى=الـ OS)، إيه اللي يحصل لو المبنى نفسه (OS) اتخترق؟",
     options: [
-      "The database remains 100% immune forever",
-      "A compromised OS compromises the entire database environment and puts the data at direct risk",
-      "Only the printer stops working",
-      "The safe automatically moves to the cloud"
+      "The database safe stays immune regardless of OS breach",
+      "The database environment and its data are compromised too",
+      "Only peripheral devices like printers stop functioning",
+      "The database auto-migrates to an offline cloud archive"
     ],
     answer: 1,
     hintAr: "لو الحرامي دخل جوه المبنى نفسه، الخزنة بقت قدامه!",
@@ -421,10 +421,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "A ransomware attacker breaks into the corporate network and wipes all Online Backups. Which backup strategy would have saved the company?",
     qAr: "مهاجم اخترق شبكة الشركة ومسح كل النسخ الاحتياطية المتصلة بالشبكة (Online Backups) — أنهي استراتيجية كانت هتنقذ الشركة؟",
     options: [
-      "Keeping Offline Backups (disconnected from the network) in addition to online backups",
-      "Disabling logging to save disk space",
-      "Using Telnet instead of SSH",
-      "Using Mirror Backup on the exact same infected server"
+      "Keeping Offline Backups alongside online backups",
+      "Disabling system logging to save local space",
+      "Switching remote admin from SSH to Telnet",
+      "Running a live Mirror Backup on the exact same infected server"
     ],
     answer: 0,
     hintAr: "نسخة مش متوصلة بالشبكة فالمهاجم مستحيل يوصلها عن بُعد!",
@@ -435,10 +435,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "You suspect an unauthorized intrusion occurred on your server at 3:00 AM. Which Maintenance component should you inspect first to investigate what happened?",
     qAr: "شاكك إن فيه اختراق غير مصرح حصل على السيرفر الساعة 3 الفجر — أنهي مكون من مهام الـ Maintenance تفحصه الأول عشان تعرف إيه اللي حصل؟",
     options: [
-      "Logging (monitoring and analyzing logging information)",
+      "Logging (event records)",
       "BIOS boot order menu",
       "BitLocker recovery key",
-      "Device Manager display settings"
+      "Device Manager display"
     ],
     answer: 0,
     hintAr: "السجل اللي بيحتفظ بكل الأحداث المهمة على الكمبيوتر بتوقيتها!",
@@ -448,7 +448,7 @@ window.OS_SEC_QUESTIONS_PART2 = [
     id: "Q094", level: 3, chapter: 9, guideSlide: 35, source: "Question Bank #39", bankScenarioNum: 39,
     qEn: "A financial regulation requires your company to retain transaction records for 10 years for legal compliance. Which data management concept applies rather than a standard short-term backup?",
     qAr: "قانون مالي بيلزم الشركة تحتفظ بسجلات المعاملات لمدة 10 سنين لأسباب قانونية — أنهي مصطلح هو الصح هنا بدل الـ Backup العادي؟",
-    options: ["Archive", "Snapshot", "RAM Cache", "Virtual Memory"],
+    options: ["Archive", "Snapshot", "RAM Cache", "Mirror Copy"],
     answer: 0,
     hintAr: "حفظ النسخ لفترة طويلة لأغراض قانونية (Legal aspects)!",
     explanationAr: "سيناريو 39 من بنك الأسئلة: الـ Archive هو الاحتفاظ بالنسخ لفترة زمنية طويلة لتلبية متطلبات قانونية (Legal aspects)، أما الـ Backup العادي فللاسترجاع السريع."
@@ -458,10 +458,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "You want to ensure user passwords automatically expire every 90 days during Authentication Configuration. What exact setting are you configuring?",
     qAr: "عايز تضمن إن كلمات سر المستخدمين تنتهي صلاحيتها تلقائياً كل 90 يوم أثناء ضبط الـ Authentication — إيه اسم الإعداد بالظبط؟",
     options: [
-      "Password lifespan (Maximum Age & Expiry)",
+      "Password lifespan",
       "Security ID (SID)",
-      "Lockout Policy",
-      "Consistent Naming Convention"
+      "Account Lockout",
+      "Naming Convention"
     ],
     answer: 0,
     hintAr: "المصطلح اللي جه في Slide 40 وبيعني 'عمر كلمة السر'!",
@@ -472,26 +472,26 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "According to the Configure Authentication guidelines (Slide 40), how long should Administrator privileges ideally last?",
     qAr: "حسب قواعد ضبط التحقق والحسابات (Slide 40)، المفروض صلاحيات الـ Administrator تستمر لمدة قد إيه؟",
     options: [
-      "Permanently for all normal employees",
-      "Ideally only temporary (use Normal or Limited accounts for daily tasks)",
-      "For at least 10 years for archiving",
-      "Forever once granted at first logon"
+      "Permanently for every employee in the organization",
+      "Ideally only temporary (use Normal/Limited daily)",
+      "For ten consecutive years to meet legal archive rules",
+      "Indefinitely once verified during initial first logon"
     ],
     answer: 1,
     hintAr: "في Slide 40 مكتوبة بين قوسين جنب Admin!",
     explanationAr: "سيناريو 44 من بنك الأسئلة: صلاحيات الأدمن يجب أن تكون مؤقتة فقط قدر الإمكان (Ideally only temporary)، والعمل اليومي يكون بحساب Normal أو Limited."
   },
 
-  // ==================== LEVEL 4 (25 Questions — CISO Boss & Exam Traps) ====================
+  // ==================== LEVEL 4 (25 Questions — CISO Boss & Exam Traps, Balanced) ====================
   {
     id: "Q096", level: 4, chapter: 4, guideSlide: 18, source: "Question Bank #27", bankScenarioNum: 27,
     qEn: "A user belongs to the 'Finance' group which has ALLOW Read/Write on 'Budget.xlsx', but the user's individual account has an explicit DENY on that file. What is the effective access?",
     qAr: "مستخدم جوه جروب Finance معاه Allow قراءة وكتابة على ملف Budget.xlsx، لكن حسابه الشخصي عليه Explicit Deny على نفس الملف — إيه النتيجة الفعلية؟",
     options: [
-      "Allowed, because group permissions override individual rules",
-      "Read-only access as a compromise",
-      "ACCESS DENIED — Deny indicates Revoke and explicit Deny ALWAYS takes precedence over Allow",
-      "Windows asks the user to choose Allow or Deny"
+      "Full R/W because group Allow overrides user rules",
+      "Read-only compromise because the OS averages conflicting ACL entries",
+      "Access Denied — explicit Deny always overrides Allow",
+      "Windows triggers a UAC dialog letting the user pick Allow or Deny"
     ],
     answer: 2,
     hintAr: "في تعارض الصلاحيات في ويندوز، دايماً الأقسى والأكثر أماناً هو اللي بيكسب!",
@@ -503,9 +503,9 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qAr: "أثناء تقوية النظام (Hardening)، ضِفت Anti-virus و Firewall و IDS — ده يندرج تحديداً تحت أنهي مرحلة من مراحل الـ Hardening الأربعة؟",
     options: [
       "Stage 1: Installing and Patching",
-      "Stage 2: Configuring",
+      "Stage 2: Configuring the System",
       "Stage 3: Install Additional Software",
-      "Stage 4: Test Security"
+      "Stage 4: Testing System Security"
     ],
     answer: 2,
     hintAr: "الـ 4 مراحل بالترتيب: (1) Installing & Patching ← (2) Configuring ← (3) ... ← (4) Test Security!",
@@ -516,10 +516,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "An organization deploys a strict Application Whitelist. If an attacker somehow manages to drop/install a malicious executable on the machine, what happens when they try to run it?",
     qAr: "شركة مفعّلة Whitelist صارمة — لو مهاجم نجح بطريقة ما يحط/يثبّت برنامج خبيث على الجهاز، إيه اللي يحصل لما يحاول يشغّله؟",
     options: [
-      "It runs with Admin privileges immediately",
-      "It is BLOCKED from executing because it is not on the trusted approved list",
-      "The OS adds it to the whitelist automatically",
-      "It converts into a BIOS update"
+      "It runs immediately with temporary Admin privileges",
+      "Execution is blocked because it is not on the whitelist",
+      "The OS logs its hash and auto-approves in Audit Mode",
+      "It runs once before System Restore rolls it back"
     ],
     answer: 1,
     hintAr: "ده السؤال الحرفي في Slide 41: 'If attackers manage to install a program what will happen?'",
@@ -530,10 +530,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "Does Authorization deal only with Privileges, only with Rights, or both?",
     qAr: "هل عملية الـ Authorization بتتعامل مع الـ Privileges بس، ولا الـ Rights بس، ولا الاتنين؟",
     options: [
-      "Only with Privileges",
-      "Only with Rights",
-      "Both Privileges and Rights (Rights = inherent basic entitlements; Privileges = special granted permissions)",
-      "Neither — it only checks passwords"
+      "Exclusively with granted Privileges",
+      "Exclusively with inherent Rights",
+      "Both Privileges and Rights",
+      "Neither — only login passwords"
     ],
     answer: 2,
     hintAr: "Slide 14 بتقول صراحة: Deals with privileges and rights!",
@@ -544,10 +544,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "A user turned off Windows Automatic Updates completely because notifications were annoying. What is the main risk, and what is the ONLY valid caveat mentioned in the course about automatic updates?",
     qAr: "مستخدم قفل الـ Automatic Updates تماماً عشان الإشعارات بتزعجه — إيه الخطر، وإيه الاستثناء الوحيد المذكور في السلايدز بخصوص التحديث التلقائي؟",
     options: [
-      "Risk: Missing critical security patches | Caveat: Enable automatic updates 'only if update time is not an issue' (otherwise schedule them, don't disable!)",
-      "Risk: Faster boot time | Caveat: Only update once every 5 years",
-      "Risk: Higher disk encryption | Caveat: Disable updates on all servers",
-      "Risk: No risk at all if a firewall is installed"
+      "Misses critical patches; auto-update unless timing is an issue",
+      "Slows BIOS startup; update servers only every five years",
+      "Corrupts BitLocker keys; disable updates on all servers",
+      "Poses zero risk as long as a traditional packet firewall stays active"
     ],
     answer: 0,
     hintAr: "راجع Slide 37: 'Set up automatic updates (only if update time is not an issue)'!",
@@ -558,10 +558,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "In Virtualization (Slide 56), what does adding a Virtualization Layer transform the physical machine into?",
     qAr: "في الـ Virtualization (Slide 56)، إضافة طبقة المحاكاة الافتراضية (Virtualization Layer) بتحوّل الجهاز الفيزيائي لإيه؟",
     options: [
-      "Into the desired virtual architecture (creating one or more virtual objects/machines)",
-      "Into a relational database server",
-      "Into a P2P file-sharing router",
-      "Into a single hardware thread"
+      "The desired virtual architecture",
+      "A centralized relational database server",
+      "A peer-to-peer file-sharing network router",
+      "A single non-preemptive hardware execution thread"
     ],
     answer: 0,
     hintAr: "آخر سطر في Slide 56 تحت Virtual Machine!",
@@ -572,10 +572,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "Which two core problems of OS Logging are explicitly highlighted on Slide 51, and how is the second problem solved?",
     qAr: "إيه المشكلتين الأساسيتين في الـ Logging المذكورين صراحة في Slide 51، وإزاي بنحل المشكلة التانية؟",
     options: [
-      "(1) Storage space exhaustion & (2) Manual analysis is too hard — solved by using a structured format so a program (e.g., in Perl) can parse logs",
-      "(1) Too fast CPU & (2) No monitor — solved by disabling logs",
-      "(1) BitLocker conflict & (2) Printer jam — solved by regedit",
-      "(1) Copyright piracy & (2) P2P — solved by EULA"
+      "Storage space & hard manual analysis — structured logs for Perl",
+      "Excessive CPU heat & no monitor — disable OS logging forever",
+      "BitLocker conflict & printer jams — edit policies in regedit",
+      "Copyright piracy & P2P sharing — enforce proprietary EULAs"
     ],
     answer: 0,
     hintAr: "مساحة التخزين + صعوبة القراءة اليدوية + لغة Perl!",
@@ -586,10 +586,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "Why does Slide 39 argue it is 'Better to NOT install unnecessary software at all' rather than merely uninstalling or disabling it later?",
     qAr: "ليه Slide 39 بتقول 'الأفضل ألا تنصّب البرنامج غير الضروري من الأساس' بدل ما تحذفه أو تعطّله بعدين؟ (سببين في السلايد!)",
     options: [
-      "(1) Uninstallers sometimes fail to clean all dependencies AND (2) Disabled software may be re-enabled by an attacker upon control acquisition",
-      "(1) Windows cannot uninstall any app AND (2) Disabling deletes the kernel",
-      "(1) It violates GPL licenses AND (2) It breaks BitLocker",
-      "(1) Uninstallers require Perl AND (2) Disabling disables the mouse"
+      "Uninstallers leave dependencies; attackers can re-enable disabled apps",
+      "Windows forbids uninstalling utilities and disabling wipes the kernel",
+      "Removing legacy apps violates GPL licenses and corrupts BitLocker keys",
+      "Uninstallers require Perl scripts and disabling disconnects I/O devices"
     ],
     answer: 0,
     hintAr: "فكر في بقايا ملفات الحذف، وفي اللي ممكن يعمله مهاجم لو دخل جهازك ولقى برنامج 'متعطل بس'!",
@@ -600,10 +600,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "What architectural mechanism does Virtualization add to enable 'Controlled Sharing' among multiple resource managers (and can it virtualize a single resource like DRAM/Disks)?",
     qAr: "إيه الآلية المعمارية اللي بتضيفها الـ Virtualization عشان تمكّن المشاركة المحكومة (Controlled Sharing) بين عدة مديري موارد، وهل تنفع لمورد واحد؟",
     options: [
-      "Adds another degree of freedom (level of indirection & isomorphism); YES — it can virtualize a single resource (DRAM, Disks) or an entire system",
-      "Removes indirection completely; NO — only full physical machines can be virtualized",
-      "Replaces the BIOS with Telnet; only works on printers",
-      "Uses P2P file sharing; only works on Windows Registry"
+      "Adds degree of freedom/indirection; yes, works on DRAM/Disks too",
+      "Removes all indirection layers; no, works only on entire machines",
+      "Replaces BIOS firmware with Telnet; works strictly on local printers",
+      "Uses open P2P file sharing; works strictly on Windows Registry keys"
     ],
     answer: 0,
     hintAr: "راجع Slide 56: Degree of Freedom + Level of Indirection + Single Resource (DRAM, Disks)!",
@@ -614,10 +614,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "In the 8-step NIST Risk Management Framework (RMF) Security Life-Cycle, which step is the Starting Point and which FIPS/SP standards govern it?",
     qAr: "في دورة NIST RMF ذات الـ 8 خطوات (Slide 20)، أنهي خطوة هي نقطة البداية وإيه أكواد FIPS/SP بتاعتها؟",
     options: [
-      "Monitor Security Controls (SP 800-37)",
+      "Monitor Security Controls (SP 800-37 / SP 800-53A)",
       "Categorize Information Systems (FIPS 199 / SP 800-60)",
-      "Implement Security Controls (SP 800-70)",
-      "Document Security Controls (SP 800-18 Rev. 1)"
+      "Implement Security Controls (NIST SP 800-70 Baseline)",
+      "Document Security Controls (NIST SP 800-18 Rev. 1)"
     ],
     answer: 1,
     hintAr: "أول خطوة بتصنّف أنظمة المعلومات قبل ما تختار الضوابط!",
@@ -628,10 +628,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "In the NIST RMF Security Life-Cycle, which NIST standard is mapped to Step 5 (Implement), Step 6 (Assess), and Step 7 (Authorize) respectively?",
     qAr: "في دورة NIST RMF، إيه أكواد المعايير المرتبطة بالخطوات 5 (Implement) و 6 (Assess) و 7 (Authorize) بالترتيب؟",
     options: [
-      "SP 800-70 → Draft SP 800-53A → SP 800-37",
+      "SP 800-70 → SP 800-53A → SP 800-37",
       "FIPS 199 → FIPS 200 → SP 800-18",
       "SP 800-30 → SP 800-60 → SP 800-171",
-      "AES → TLS → SSH"
+      "SP 800-53 → SP 800-18 → FIPS 199"
     ],
     answer: 0,
     hintAr: "70 للتنفيذ، 53A للتقييم (Assess)، و 37 للاعتماد (Authorize)!",
@@ -642,10 +642,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "What critical security warning does NIST state about the OS Layered Model?",
     qAr: "إيه التحذير الأمني الحرج اللي ذكرته منهجية NIST بخصوص النموذج الطبقي للـ OS (Slide 20)؟",
     options: [
-      "Only the top User Space layer needs security",
-      "Each layer needs to be properly secured because any layer may be attacked from layers below it",
-      "Lower layers can never affect upper layers",
-      "Physical security replaces kernel security"
+      "Only the top User Space layer requires active security hardening",
+      "Secure every layer — any layer may be attacked from below",
+      "Lower hardware and firmware layers cannot impact upper user processes",
+      "Physical server locks automatically eliminate all kernel-layer threats"
     ],
     answer: 1,
     hintAr: "لو الطبقة اللي تحتك مخترقة (زي الهاردوير أو الـ BIOS أو الكيرنل)، إيه يحصل للي فوقها؟",
@@ -656,10 +656,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "Which TWO specific misconfiguration examples are given in the course to show how a legitimate application becomes a Backdoor?",
     qAr: "إيه المثالين المحددين في Slide 47 اللي بيوضحوا إزاي تطبيق عادي يتحول لـ Backdoor بسبب سوء الإعداد؟",
     options: [
-      "(1) A web server with default credentials enabled AND (2) A file-sharing app misconfigured for public read/write without authentication",
-      "(1) Enabling BitLocker AND (2) Installing MBSA",
-      "(1) Using SSH keys AND (2) Running Audit Mode on a whitelist",
-      "(1) Setting password length to 14 AND (2) Enabling UAC"
+      "Web server default credentials & public R/W file sharing",
+      "Enabling BitLocker AES & running Microsoft MBSA scans",
+      "Enforcing SSH connections & testing Audit Mode rules",
+      "Setting CIS 14-character passwords & activating Windows Vista UAC"
     ],
     answer: 0,
     hintAr: "سيرفر ويب بباسورد افتراضي + تطبيق مشاركة ملفات مفتوح للعامة قراءة وكتابة!",
@@ -670,10 +670,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "Before strictly enforcing a new Application Whitelist in production, why should you run it in 'Audit Mode' and perform 'Stress Testing'?",
     qAr: "قبل ما تفرض القائمة البيضاء (Whitelist) بصرامة، ليه بنشغلها الأول في Audit Mode وبعدين نعملها Stress Testing؟",
     options: [
-      "Audit Mode identifies legitimate processes that need inclusion; Stress Testing pushes high-volume realistic scenarios to catch any overlooked process attackers could use as an entry point",
-      "Audit Mode deletes all user files; Stress Testing turns off the firewall",
-      "Audit Mode encrypts the BIOS; Stress Testing installs P2P apps",
-      "Both modes are only for Windows Vista UAC"
+      "Audit Mode logs needed apps; Stress Test catches overlooked entry points",
+      "Audit Mode deletes infected libs; Stress Test disables host firewalls",
+      "Audit Mode encrypts BIOS order; Stress Test installs P2P utilities",
+      "Audit Mode issues Kerberos tickets; Stress Test disables Windows UAC"
     ],
     answer: 0,
     hintAr: "Audit Mode يراقب الشغل الحقيقي عشان ميعطلش برامج شغلك، والـ Stress Test يكشف أي ثغرة تحت ضغط!",
@@ -684,10 +684,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "How do IDS and IPS differ specifically in HOW they operate inside an operating system?",
     qAr: "إزاي بيختلف عمل IDS عن IPS تحديداً داخل نظام التشغيل (Slide 43)؟",
     options: [
-      "IDS runs as a passive monitoring service using sensors/agents for anomaly or signature matches; IPS runs inline in the OS/network stack to drop, block, or modify packets before they reach the system",
-      "IDS runs inline in the network stack; IPS uses passive sensors only",
-      "Both only read Windows Registry hives",
-      "Neither analyzes network packets"
+      "IDS: passive sensors/agents; IPS: inline stack drop/block/modify",
+      "IDS executes inline inside the OS network stack; IPS monitors logs passively",
+      "Both operate exclusively inside the Windows Registry inspecting startup hives",
+      "Both operate exclusively inside BIOS startup firmware before the kernel loads"
     ],
     answer: 0,
     hintAr: "ركز على المصطلحات: Sensors/Agents + Anomaly/Signature للـ IDS، و Inline + Network Stack + Drop/Block/Modify للـ IPS!",
@@ -698,10 +698,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "What are the main Pros and Cons of using Cryptographic Hard Drives (raised as a question on Slide 37)?",
     qAr: "إيه أهم المميزات والعيوب (Pros & Cons) لاستخدام الهاردات المشفرة (Cryptographic Hard Drives)؟",
     options: [
-      "Pros: Protects data at rest if physically stolen | Cons: Performance overhead, key loss = permanent data loss, and recovery complexity",
-      "Pros: Doubles internet speed | Cons: Disables keyboard input",
-      "Pros: Eliminates need for backups | Cons: Cannot run Windows",
-      "Pros: Free antivirus | Cons: Allows P2P sharing"
+      "Pro: protects stolen drives | Con: overhead, key loss, recovery",
+      "Pro: doubles internet bandwidth | Con: permanently disables USB keyboards",
+      "Pro: eliminates offline backups | Con: prevents installing Windows OS",
+      "Pro: includes free antivirus | Con: forces open P2P network sharing"
     ],
     answer: 0,
     hintAr: "فكر في الحماية عند السرقة مقابل الأداء وخطر ضياع مفتاح التشفير!",
@@ -712,10 +712,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "In a Stack Buffer Overflow attack diagram (Slide 12), what specific stack values get overwritten after the Target Buffer fills up, and what coding defense prevents it?",
     qAr: "في رسمة هجمة Buffer Overflow على الـ Stack (Slide 12)، إيه اللي بيتكتب فوقه بعد امتلاء الـ Buffer، وإيه الوقاية البرمجية؟",
     options: [
-      "Adjacent Data, Saved Frame Pointer, and Return Address (redirecting to Shellcode) | Defense: Boundary Checking (e.g., safe-handle-input)",
-      "BIOS password and SID | Defense: Disable UAC",
-      "SAM table and Registry | Defense: Enable Telnet",
-      "Only desktop wallpaper | Defense: Disk cleanup"
+      "Frame Pointer & Return Address | Defense: Boundary Checking",
+      "BIOS Password & User SID | Defense: Disable Windows Vista UAC",
+      "SAM Table & Registry Hive | Defense: Enable Plaintext Telnet",
+      "Desktop Wallpaper & GUI | Defense: Schedule Disk Defragmentation"
     ],
     answer: 0,
     hintAr: "شوف طبقات الـ Stack تحت الـ Target Buffer مباشرة + فحص الحدود!",
@@ -726,10 +726,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "During Vulnerability Prioritization (Slide 28), which flaw MUST be ranked higher for immediate patching?",
     qAr: "أثناء ترتيب أولويات الثغرات (Prioritize Vulnerabilities — Slide 28)، أنهي ثغرة تاخد أولوية قصوى للترقيع الفوري؟",
     options: [
-      "A Remote Code Execution (RCE) vulnerability over a low-risk local information disclosure flaw",
-      "A cosmetic UI typo over a Remote Code Execution flaw",
-      "A local information disclosure flaw over an unauthenticated RCE flaw",
-      "Both are ignored until the next hardware upgrade"
+      "Remote Code Execution (RCE) over local info disclosure",
+      "Minor UI typography bugs over Remote Code Execution flaws",
+      "Local information disclosure over unauthenticated RCE flaws",
+      "Neither flaw — wait for the next scheduled hardware upgrade"
     ],
     answer: 0,
     hintAr: "ثغرة تخلي المهاجم يشغّل كود عن بُعد (RCE) أخطر بكتير من تسريب معلومة محلية!",
@@ -742,7 +742,7 @@ window.OS_SEC_QUESTIONS_PART2 = [
     options: [
       "Monitor Device Compliance",
       "User Account Deprovisioning",
-      "Buffer Overflow Testing",
+      "Stack Buffer Overflow Testing",
       "Software Copyright Auditing"
     ],
     answer: 0,
@@ -754,10 +754,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "Because the Windows Registry is 'hard to maintain' yet 'easy to access', what special protective mechanism does Slide 54 recommend?",
     qAr: "لأن الـ Windows Registry 'صعب الصيانة' لكنه 'سهل الوصول'، إيه الآلية الحمائية الخاصة اللي بتوصي بيها Slide 54؟",
     options: [
-      "Deleting the Registry completely after boot",
-      "Using an application that queues and monitors registry changes so they require explicit approval before proceeding",
-      "Granting everyone full write access via chmod 777",
-      "Storing the Registry on a P2P share"
+      "Wiping all Registry hives right after OS boot",
+      "An app that queues and monitors changes for approval",
+      "Granting public write access via chmod 777",
+      "Replicating the local Registry database onto an open P2P share"
     ],
     answer: 1,
     hintAr: "برنامج يوقف أي تعديل في 'طابور' ويطلب موافقة قبل التنفيذ!",
@@ -769,8 +769,8 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qAr: "في Slide 46 لما اتكلمت عن تقليص صلاحيات التطبيقات زي المستخدمين، إيه الـ 3 أنظمة موبايل اللي المحاضرة فكّرتنا بيهم؟",
     options: [
       "Android, Blackberry, and iPhone",
-      "Windows XP, DOS, and Solaris",
-      "Ubuntu, CentOS, and RedHat",
+      "Windows XP, MS-DOS, and Solaris",
+      "Ubuntu, CentOS, and RedHat Linux",
       "ChromeOS, Symbian, and WebOS"
     ],
     answer: 0,
@@ -783,9 +783,9 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qAr: "التحقق من إن خانة رقم الحساب البنكي تقبل أرقام فقط لمنع SQL Injection ده مثال مباشر على إيه؟",
     options: [
       "Secure Coding Practices (Layer 6)",
-      "Physical Tamper-Evident Hardware (Layer 1)",
+      "Tamper-Evident Hardware (Layer 1)",
       "Network Segmentation (Layer 4)",
-      "BIOS Hardening"
+      "BIOS Firmware Hardening (Layer 1)"
     ],
     answer: 0,
     hintAr: "المثال النصّي في الطبقة السادسة (Slide 19)!",
@@ -796,10 +796,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "In the 6 Administrative Tasks wheel diagram (Slide 24), what sits at the very center connecting all 6 pillars, and what does HIPS stand for in Pillar 6?",
     qAr: "في رسمة عجلة المهام الإدارية الستة (Slide 24)، إيه اللي موجود في المركز بالظبط، واختصار HIPS معناه إيه؟",
     options: [
-      "Center: Governance & Improvement (Continuous Feedback Loop) | HIPS: Host Intrusion Prevention System",
-      "Center: P2P Sharing | HIPS: Hardware Internet Protocol Service",
-      "Center: BIOS | HIPS: High-Impact Patching System",
-      "Center: Windows Registry | HIPS: Hypervisor Isolation Protection Suite"
+      "Governance & Improvement | Host Intrusion Prevention System",
+      "Peer-to-Peer Sharing | Hardware Internet Protocol Service",
+      "BIOS Startup Control | High-Impact Patching System",
+      "Windows Registry Hive | Hypervisor Isolation Protection Suite"
     ],
     answer: 0,
     hintAr: "حلقة تحسين مستمرة في المركز + نظام منع التسلل على مستوى الجهاز (Host)!",
@@ -810,10 +810,10 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "In the VMware ESXi Type-1 Hypervisor example (Slide 27), what happens if VM1 (Windows Server) crashes due to a software bug?",
     qAr: "في مثال VMware ESXi (Type-1 Hypervisor — Slide 27)، إيه اللي يحصل لو VM1 (Windows Server) عمل Crash بسبب عيب برمجي؟",
     options: [
-      "VM2 (Ubuntu Database) and VM3 (CentOS App) keep running safely because the hypervisor isolates VMs and prevents one VM from crashing or interfering with another",
-      "All VMs and the physical server permanently lose their data",
-      "The Hypervisor uninstalls Ubuntu automatically",
-      "VM2 inherits Windows Registry keys"
+      "VM2 & VM3 stay running — hypervisor isolates VMs",
+      "All guest VMs and the host immediately lose data",
+      "ESXi auto-uninstalls Ubuntu to free local RAM",
+      "VM2 inherits crashed keys and boots Safe Mode"
     ],
     answer: 0,
     hintAr: "أقوى ميزة في الـ Hypervisor هي العزل التام بين الـ VMs!",
@@ -824,19 +824,13 @@ window.OS_SEC_QUESTIONS_PART2 = [
     qEn: "Which security tradeoff accurately contrasts Proprietary/Closed Source OS (Windows/macOS) with Firmware & Embedded OS (IoT) on Slide 10?",
     qAr: "أنهي مقارنة دقيقة بين الأنظمة مغلقة المصدر (Proprietary) وبين الـ Firmware & Embedded OS (IoT) حسب Slide 10؟",
     options: [
-      "Proprietary relies on EULA, vendor-dependent patches & security by obscurity (risks: piracy, reverse engineering); Firmware/IoT is often closed & obsolete (risks: IP theft, HW flaws — secured via Secure Boot & firmware updates)",
-      "Proprietary is publicly auditable under GPL; Firmware/IoT never needs updates",
-      "Both require P2P file sharing for compliance",
-      "Firmware/IoT uses EULA and never faces IP theft"
+      "Proprietary: EULA/vendor patches | IoT: obsolete/Secure Boot",
+      "Proprietary is public under GPL; IoT never needs updates",
+      "Both rely on P2P sharing for legal license compliance",
+      "IoT systems use EULAs and are immune to IP theft risks"
     ],
     answer: 0,
     hintAr: "اربط Proprietary بـ EULA و Vendor patches، و IoT/Firmware بـ Obsolete و Secure Boot!",
     explanationAr: "ملخص مثالي لـ Slide 10: الأنظمة المغلقة (Proprietary) تحكمها EULA وتحديثاتها Vendor-dependent؛ أما الـ Firmware/IoT فغالباً Closed & obsolete ومخاطرها IP theft وثغرات هاردوير وتتحمي بـ Secure Boot و Firmware Updates!"
   }
-];
-
-// Merge all 120 questions globally
-window.OS_SEC_QUESTIONS = [
-  ...window.OS_SEC_QUESTIONS_PART1,
-  ...window.OS_SEC_QUESTIONS_PART2
 ];

@@ -31,14 +31,37 @@ const REVEAL_REACTIONS = [
   { emoji: "👏", label: "برافو!" }
 ];
 
+function getPoolForSource(source) {
+  if (source === "all") return QUESTIONS.slice();
+  if (source === "trainerv7") return QUESTIONS.filter((q) => q.trainerV7);
+  if (source === "bank50") return QUESTIONS.filter((q) => q.bankScenarioNum);
+  if (source === "part1") return QUESTIONS.filter((q) => (q.part ? q.part === "Part 1" : q.chapter <= 3));
+  if (source === "part2") return QUESTIONS.filter((q) => (q.part ? q.part === "Part 2" : q.chapter >= 4));
+  if (source.startsWith("level")) {
+    const lv = Number(source.replace("level", ""));
+    return QUESTIONS.filter((q) => q.level === lv);
+  }
+  if (source.startsWith("chapter")) {
+    const ch = Number(source.replace("chapter", ""));
+    return QUESTIONS.filter((q) => q.chapter === ch);
+  }
+  return QUESTIONS.slice();
+}
+
 const SOURCE_OPTIONS = [
-  { value: "all", label: "كل المنهج + بنك الأسئلة الـ 50 (121 سؤال)" },
-  { value: "bank50", label: "📚 بنك الأسئلة الـ 50 الأصلي فقط (Ali Tito)" },
-  { value: "level1", label: "🟢 المستوى 1: الأساسيات (30 سؤال)" },
-  { value: "level2", label: "🔵 المستوى 2: الفهم والتطبيق (30 سؤال)" },
-  { value: "level3", label: "🟠 المستوى 3: سيناريوهات واقعية (36 سؤال)" },
-  { value: "level4", label: "🔴 المستوى 4: تحدي الامتحان والتركات (25 سؤال)" },
-  ...CHAPTERS.map((c) => ({ value: `chapter${c.id}`, label: `📘 الفصل ${c.id}: ${c.name}` }))
+  { value: "all", label: `🔥 كل الأسئلة (${QUESTIONS.length} سؤال — المنهج + بنك الـ 50 + Trainer v7)` },
+  { value: "trainerv7", label: `🧪 أسئلة Trainer v7 فقط (${getPoolForSource("trainerv7").length} سؤال)` },
+  { value: "bank50", label: `📚 بنك الأسئلة الـ 50 الأصلي فقط (Ali Tito — ${getPoolForSource("bank50").length} سؤال)` },
+  { value: "part1", label: `📘 أسئلة Part 1 فقط (${getPoolForSource("part1").length} سؤال)` },
+  { value: "part2", label: `📙 أسئلة Part 2 فقط (${getPoolForSource("part2").length} سؤال)` },
+  { value: "level1", label: `🟢 المستوى 1: الأساسيات (${getPoolForSource("level1").length} سؤال)` },
+  { value: "level2", label: `🔵 المستوى 2: الفهم والتطبيق (${getPoolForSource("level2").length} سؤال)` },
+  { value: "level3", label: `🟠 المستوى 3: سيناريوهات واقعية (${getPoolForSource("level3").length} سؤال)` },
+  { value: "level4", label: `🔴 المستوى 4: تحدي الامتحان والتركات (${getPoolForSource("level4").length} سؤال)` },
+  ...CHAPTERS.map((c) => ({
+    value: `chapter${c.id}`,
+    label: `📖 الفصل ${c.id}: ${c.name} (${getPoolForSource(`chapter${c.id}`).length} سؤال)`
+  }))
 ];
 
 // Client Runtime State
@@ -89,20 +112,6 @@ function shuffle(arr) {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
-}
-
-function getPoolForSource(source) {
-  if (source === "all") return QUESTIONS.slice();
-  if (source === "bank50") return QUESTIONS.filter((q) => q.bankScenarioNum);
-  if (source.startsWith("level")) {
-    const lv = Number(source.replace("level", ""));
-    return QUESTIONS.filter((q) => q.level === lv);
-  }
-  if (source.startsWith("chapter")) {
-    const ch = Number(source.replace("chapter", ""));
-    return QUESTIONS.filter((q) => q.chapter === ch);
-  }
-  return QUESTIONS.slice();
 }
 
 function showToast(msg) {
@@ -744,7 +753,7 @@ function renderLanding() {
       <div class="card" style="border-top:4px solid var(--primary);display:flex;flex-direction:column;gap:12px;${hasInvite ? "opacity:0.8;" : ""}">
         <div style="font-size:20px;font-weight:900;">🏆 إنشاء غرفة جديدة</div>
         <div style="font-size:14px;color:var(--text-muted);flex:1;">
-          إنت اللي هتختار الأسئلة (بنك الـ 50 / المنهج كله / مستوى أو فصل معين) ومدة التايمر، وهتاخد رابط مباشر تبعته لصاحبك على واتساب!
+          إنت اللي هتختار الأسئلة (271 سؤال: المنهج كله / Trainer v7 / بنك الـ 50 / Part 1 أو 2 / مستوى أو فصل معين) ومدة التايمر، وهتاخد رابط مباشر تبعته لصاحبك على واتساب!
         </div>
         <button class="btn btn-primary btn-full" id="btnCreateRoom">✨ أنشئ غرفة وخد الرابط</button>
       </div>
