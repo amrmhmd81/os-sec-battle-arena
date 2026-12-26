@@ -430,6 +430,7 @@ async function updateSettings(patch) {
   const next = { ...state.room.settings, ...patch };
   const maxAvail = getPoolForSource(next.source).length;
   if (next.questionCount > maxAvail) next.questionCount = Math.max(5, Math.min(50, maxAvail));
+  state.room.settings = next;
   try {
     await updateDoc(doc(db, "rooms", state.roomId), {
       settings: next,
